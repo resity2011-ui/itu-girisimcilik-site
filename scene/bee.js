@@ -7,6 +7,8 @@ import facets from './facets.js';
 
 // The club's bee in 3D. Its facets assemble in the hero, drift behind the page while
 // reading, and come together again next to the contact links.
+// Phones and tablets get a small, sharp canvas that sits inside the page and scrolls with it,
+// because a full-screen layer lags behind native touch scrolling and has to be drawn blurry.
 (() => {
   const root = document.documentElement;
   const canvas = document.getElementById('scene');
@@ -15,6 +17,7 @@ import facets from './facets.js';
   const giveUp = () => root.classList.remove('await-scene');
   if (!canvas || !heroSlot || !root.classList.contains('moving')) return giveUp();
 
+  const compact = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
   let renderer;
   try { renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); }
   catch { return giveUp(); }
@@ -71,27 +74,70 @@ import facets from './facets.js';
       }
     }
     geometry.computeVertexNormals();
-    const material = new MeshPhysicalMaterial({ color: WHITE, metalness: .12, roughness: .24, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .85 });
+    const material = new MeshPhysicalMaterial({ color: WHITE, metalness: .12, roughness: .24, clearcoat: compact ? 0 : 1, clearcoatRoughness: .12, envMapIntensity: .85 });
     const mesh = new Mesh(geometry, material); mesh.rotation.order = 'YXZ'; scene.add(mesh);
     return { mesh, material, home: [(hinge[0] - 502) * UNIT, (490 - hinge[1]) * UNIT, config.lift * UNIT], lean: config.lean, wing: index === 0 ? 1 : index === 4 ? -1 : 0, away: scatter[index], delay: index * .055, seed: index * 1.7 };
   });
 
-  let previous = 0, slow = 0, quality = 1;
-  let width = 0, height = 0, perPixel = 1;
+  let width = 0, height = 0, perPixel = 1, quality = 1;
+  // About 1.25 million pixels stays smooth on phones and is full sharpness for the small canvas.
+  const PIXEL_BUDGET = 1.25e6;
   function resize() {
-    width = innerWidth; height = canvas.clientHeight || innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, width < 800 ? 1.5 : 1.75) * quality);
+    width = compact ? canvas.clientWidth : innerWidth;
+    height = compact ? canvas.clientHeight : canvas.clientHeight || innerHeight;
+    if (!width || !height) return;
+    const density = devicePixelRatio || 1;
+    renderer.setPixelRatio(quality * (compact ? Math.min(density, 3, Math.sqrt(PIXEL_BUDGET / (width * height))) : Math.min(density, 1.75)));
     renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.updateProjectionMatrix();
     perPixel = 2 * Math.tan(camera.fov * Math.PI / 360) * DISTANCE / height;
   }
-  resize(); addEventListener('resize', resize);
+  let place = null, visible = true;
+  function moveTo(element) {
+    if (place === element) return;
+    place = element; element.append(canvas); resize();
+  }
+  if (compact) {
+    canvas.classList.add('scene-local');
+    moveTo(heroSlot);
+    const watch = new IntersectionObserver(entries => {
+      const shown = entries.find(entry => entry.isIntersecting);
+      if (shown) { moveTo(shown.target); visible = true; } else if (entries.some(entry => entry.target === place)) visible = false;
+    }, { rootMargin: '15% 0px' });
+    [heroSlot, contactSlot].forEach(element => element && watch.observe(element));
+  } else resize();
+  // Mobile address bars change only the height while scrolling; rebuilding then would stutter.
+  let lastWidth = innerWidth;
+  addEventListener('resize', () => { if (compact && innerWidth === lastWidth) return; lastWidth = innerWidth; resize(); });
+
+  // If frames stay slow, try fewer pixels once and keep them only when that really helps.
+  // A phone locked to 30 fps by its battery saver gains nothing, so it stays sharp.
+  let previous = 0, samples = [], before = 0, settled = false;
+  function watchSpeed(now) {
+    const gap = now - previous; previous = now;
+    if (settled || gap > 250) return;
+    samples.push(gap);
+    if (samples.length < 90) return;
+    const typical = samples.sort((a, b) => a - b)[45]; samples = [];
+    if (before) { if (typical > before * .85) { quality = 1; resize(); } settled = true; return; }
+    if (typical > 24) { before = typical; quality = .7; resize(); }
+  }
 
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch') return;
+    if (compact) return;
     pointer.tx = event.clientX / width * 2 - 1; pointer.ty = event.clientY / height * 2 - 1;
   }, { passive: true });
+
+  // Touch: tilting the phone turns the bee where the browser allows it, and a tap scatters it for a moment.
+  let burst = 0;
+  if (compact) {
+    addEventListener('deviceorientation', event => {
+      if (event.gamma === null) return;
+      pointer.tx = Math.max(-1, Math.min(1, event.gamma / 28)); pointer.ty = Math.max(-1, Math.min(1, (event.beta - 45) / 35));
+    }, { passive: true });
+    canvas.addEventListener('click', () => { burst = 1; });
+  }
 
   const clamp = value => Math.min(1, Math.max(0, value));
   const smooth = value => value * value * (3 - 2 * value);
@@ -100,27 +146,37 @@ import facets from './facets.js';
     const box = element.getBoundingClientRect();
     return { x: (box.left + box.width / 2 - width / 2) * perPixel, y: (height / 2 - box.top - box.height / 2) * perPixel, size: box.width * perPixel, top: box.top, height: box.height };
   };
+  const centre = () => { const size = place.clientWidth * perPixel; return { x: 0, y: 0, size }; };
   const start = performance.now();
   let ready = false;
 
   function frame(now) {
     requestAnimationFrame(frame);
-    // On weak graphics hardware, trade sharpness for smoothness.
-    slow = now - previous > 30 && now - previous < 400 ? slow + 1 : Math.max(0, slow - 1); previous = now;
-    if (slow > 45 && quality > .5) { quality -= .25; slow = 0; resize(); }
+    if (!visible) { previous = now; return; }
+    watchSpeed(now);
     const time = now / 1000;
     const intro = (now - start) / 1000;
     pointer.x += (pointer.tx - pointer.x) * .06; pointer.y += (pointer.ty - pointer.y) * .06;
 
-    const hero = slot(heroSlot);
-    const contact = contactSlot ? slot(contactSlot) : hero;
-    const leaving = clamp(scrollY / (height * .8));
-    const arriving = contactSlot ? clamp((height * 1.02 - contact.top) / (height * .62)) : 0;
-    const atContact = arriving > 0;
-    const target = atContact ? contact : hero;
-    const spread = atContact ? 1 - arriving : leaving;
+    let target, spread, swing = 0;
+    if (compact) {
+      const box = place.getBoundingClientRect();
+      target = centre();
+      const middle = (box.top + box.height / 2) / innerHeight;
+      spread = place === heroSlot ? clamp((.1 - middle) / .3) : clamp((middle - .62) / .38);
+      burst *= .955; if (burst < .002) burst = 0;
+      spread = Math.max(spread, Math.sin(Math.min(1, burst * 1.15) * Math.PI) * .75);
+      swing = Math.sin(time * .8) * .3 + (.36 - middle) * .9;
+    } else {
+      const hero = slot(heroSlot);
+      const contact = contactSlot ? slot(contactSlot) : hero;
+      const leaving = clamp(scrollY / (height * .8));
+      const arriving = contactSlot ? clamp((height * 1.02 - contact.top) / (height * .62)) : 0;
+      target = arriving > 0 ? contact : hero;
+      spread = arriving > 0 ? 1 - arriving : leaving;
+    }
 
-    const turnY = pointer.x * .42 + Math.sin(time * .5) * .13 - .12, turnX = pointer.y * .24 + Math.sin(time * .37) * .05;
+    const turnY = pointer.x * .42 + swing + Math.sin(time * .5) * .13 - .12, turnX = pointer.y * .24 + Math.sin(time * .37) * .05;
     const cosY = Math.cos(turnY), sinY = Math.sin(turnY), cosX = Math.cos(turnX), sinX = Math.sin(turnX);
     const drift = scrollY / height;
 
@@ -136,16 +192,18 @@ import facets from './facets.js';
       const [sx, sy, sz] = piece.away;
       const deep = (DISTANCE - sz) / DISTANCE;
       let fy = sy + drift * .16 / deep + Math.sin(time * .25 + piece.seed) * .025; fy = ((fy + .75) % 1.5 + 1.5) % 1.5 - .75;
-      const awayX = (sx * (width < 1500 ? 1.09 : 1) + pointer.x * .012 * deep) * width * perPixel * deep, awayY = fy * height * perPixel * deep;
+      // In the small canvas facets stay near the bee and shrink, so its edges never cut them.
+      const reach = target.size * .62, away = Math.hypot(hx, hy) || 1;
+      const awayX = compact ? hx / away * reach : (sx * (width < 1500 ? 1.09 : 1) + pointer.x * .012 * deep) * width * perPixel * deep, awayY = compact ? hy / away * reach : fy * height * perPixel * deep;
       const { mesh, material } = piece;
       const from = 1 - entrance;
       mesh.position.set(
-        mix(bodyX, awayX, loose) + hx * from * 26, mix(bodyY, awayY, loose) + hy * from * 26, mix(bodyZ, sz, loose) + from * (7 + piece.seed * .4));
+        mix(bodyX, awayX, loose) + hx * from * (compact ? 1.1 : 26), mix(bodyY, awayY, loose) + hy * from * (compact ? 1.1 : 26), mix(bodyZ, compact ? 0 : sz, loose) + from * (compact ? 1 : 7 + piece.seed * .4));
       const spin = loose + from * 1.6;
       const flap = piece.wing * (Math.sin(time * 5.2) * .1 + piece.wing * piece.lean) * (1 - loose) + (piece.wing ? 0 : piece.lean * (1 - loose));
       mesh.rotation.set(turnX + spin * (1.1 + Math.sin(time * .21 + piece.seed) * .5), turnY + flap + spin * (piece.seed % 2.3 + time * .06 * loose), spin * Math.sin(piece.seed) * 1.4);
-      mesh.scale.setScalar(mix(target.size, Math.min(width, 1200) * .46 * perPixel, loose) * (.4 + .6 * entrance));
-      material.color.copy(WHITE).lerp(DEEP, loose);
+      mesh.scale.setScalar(mix(target.size, compact ? target.size * .5 : Math.min(width, 1200) * .46 * perPixel, loose) * (compact ? entrance : .4 + .6 * entrance));
+      material.color.copy(WHITE).lerp(DEEP, compact ? loose * .5 : loose);
       material.envMapIntensity = mix(.85, .16, loose);
     }
     follow.position.set(pointer.x * width * perPixel * .5, -pointer.y * height * perPixel * .5, 5);

@@ -34,9 +34,10 @@ h2{font-size:clamp(38px,5.4vw,78px)}
 .section-head h2+p{max-width:52ch;margin-top:22px;color:var(--muted);font-size:19px}
 .skip-link{position:fixed;left:16px;top:-80px;z-index:100;padding:12px 18px;border-radius:10px;background:#fff;color:var(--bg);font-weight:700}
 .skip-link:focus{top:16px}
-.aurora{position:fixed;inset:0;z-index:-1;width:100%;height:100%;opacity:0;transition:opacity 1.2s;pointer-events:none}
+.aurora{position:fixed;inset:0;z-index:-1;width:100%;height:100lvh;opacity:0;transition:opacity 1.2s;pointer-events:none}
 .aurora.is-on{opacity:1}
 .scene{position:fixed;inset:0;z-index:-1;width:100%;height:100lvh;pointer-events:none}
+.scene.scene-local{position:absolute;inset:-20%;z-index:0;width:140%;height:140%;pointer-events:auto;touch-action:manipulation}
 .await-scene .bee,.has-scene .bee{visibility:hidden}
 .await-scene .hero-bee::before,.has-scene .hero-bee::before{display:none}
 body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(70% 60% at 76% 30%,#121a94,transparent 70%),var(--bg)}
@@ -273,6 +274,44 @@ legend{padding:0 0 10px;font-weight:700}
 .roster .person:nth-child(3){animation-delay:.16s!important}
 .roster .person:nth-child(4){animation-delay:.24s!important}
 .roster .person:nth-child(5){animation-delay:.32s!important}
+
+/* Phones and tablets */
+.compact.is-scrolled .header-inner::before{background:#070b4d;-webkit-backdrop-filter:none;backdrop-filter:none}
+.compact .is-lit::before,.compact .is-lit::after{opacity:1}
+.compact .hero [data-word]{animation-name:word-up}
+@keyframes word-up{from{opacity:0;transform:translate3d(-9vw,0,0)}}
+.shard{position:absolute;z-index:-1;pointer-events:none;animation:shard-drift var(--time) ease-in-out infinite alternate;will-change:transform}
+.campus{position:relative}
+.compact :is(.club,.campus,.events,.contact){overflow-x:clip}
+.shard svg{width:100%;overflow:visible;fill:#2634c4}
+@keyframes shard-drift{from{transform:translate3d(0,-26px,0) rotate(calc(var(--turn)*-14deg))}to{transform:translate3d(calc(var(--turn)*-14px),30px,0) rotate(calc(var(--turn)*22deg))}}
+.compact .enter{opacity:0;transform:translate3d(0,60px,0) scale(.9);transition:opacity .8s var(--ease),transform 1s var(--ease)}
+.compact .enter.is-in{opacity:1;transform:none}
+.compact .social li:nth-child(odd){--from:-32px}
+.compact .social li:nth-child(even){--from:32px}
+.compact .social.is-in li{animation:slide-in .9s var(--ease) backwards}
+.compact .social li:nth-child(2){animation-delay:.09s!important}
+.compact .social li:nth-child(3){animation-delay:.18s!important}
+.compact .social li:nth-child(4){animation-delay:.27s!important}
+@keyframes slide-in{from{opacity:0;transform:translate3d(var(--from),0,0)}}
+@supports (animation-timeline:view()){
+  @media (max-width:700px){
+    .compact .campus-hero{animation:photo-open linear both;animation-timeline:view();animation-range:entry 10% cover 48%}
+    .compact .campus-hero img{animation:photo-settle linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
+  }
+  @media (max-width:900px){
+    .compact .event{animation:card-rise linear both;animation-timeline:view();animation-range:entry 0% entry 42%;transform-origin:50% 0}
+    .compact .event-poster img{animation:poster-settle linear both;animation-timeline:view();animation-range:entry 0% cover 50%}
+  }
+  .compact .campus-pair figure:first-child img{animation:drift-up linear both;animation-timeline:view()}
+  .compact .campus-pair figure:last-child img{animation:drift-down linear both;animation-timeline:view()}
+}
+@keyframes photo-open{from{transform:perspective(900px) rotateX(24deg) scale(.74)}to{transform:perspective(900px) rotateX(0deg) scale(1)}}
+@keyframes photo-settle{from{transform:scale(1.32)}to{transform:scale(1.04)}}
+@keyframes card-rise{from{opacity:.25;transform:perspective(1100px) translate3d(0,70px,0) rotateX(-20deg) scale(.9)}to{opacity:1;transform:perspective(1100px) translate3d(0,0,0) rotateX(0deg) scale(1)}}
+@keyframes poster-settle{from{transform:scale(.84) rotate(-3deg)}to{transform:scale(1) rotate(0deg)}}
+@keyframes drift-up{from{transform:translate3d(0,6%,0)}to{transform:translate3d(0,-6%,0)}}
+@keyframes drift-down{from{transform:translate3d(0,-6%,0)}to{transform:translate3d(0,6%,0)}}
 
 @media (min-width:901px) and (min-height:780px){
   .moving .event{position:sticky;top:96px}
