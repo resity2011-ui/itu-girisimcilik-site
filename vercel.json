@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "schedules": {
+    "purge-expired-applications": {
+      "schedule": "0 3 * * *",
+      "path": "/api/cron/purge",
+      "requestMethod": "GET"
+    }
+  }
+}

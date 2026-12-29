@@ -2,11 +2,11 @@
   "applicationIntakeEnabled": true,
   "schoolApprovalConfirmed": false,
   "schoolApprovalDisclosure": "Okul yönetiminin bu web başvuru formu için resmî onayı bulunmamaktadır. Bu form okulun resmî kayıt sistemi değildir; İTÜ, MEB veya okul yönetimi tarafından işletildiği iddia edilmez.",
-  "privacyNoticeVersion": "KVKK-2026-12-06-v3",
+  "privacyNoticeVersion": "KVKK-2026-12-29-v4",
   "publicRosterEnabled": true,
   "retentionDaysAfterEvent": 30,
   "separateConsentRequired": false,
   "separateConsentText": "",
   "separateConsentVersion": "",
-  "note": "Okul yönetiminin resmî onayı bulunmadığı açıkça belirtilir. MindOn başvuruları bireysel veya delegasyon türünde alınır; kişisel veriler şifreli SQLite veritabanında tutulur. Alerji/özel durum alanı isteğe bağlıdır ve ayrı açık rıza gerekir."
+  "note": "Okul yönetiminin resmî onayı bulunmadığı açıkça belirtilir. MindOn başvuruları bireysel veya delegasyon türünde alınır; kişisel veriler şifreli veritabanında tutulur. Alerji/özel durum alanı isteğe bağlıdır ve ayrı açık rıza gerekir."
 }

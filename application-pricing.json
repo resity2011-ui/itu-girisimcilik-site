@@ -1,15 +1,9 @@
 {
   "event": "mindon",
   "opensAt": "2027-01-10T00:00:00+03:00",
-  "phase": "early",
-  "fees": {
-    "early": 400,
-    "normal": 450,
-    "late": 500
-  },
-  "phaseLabels": {
-    "early": "Erken başvuru",
-    "normal": "Normal başvuru",
-    "late": "Geç başvuru"
+  "phaseLabel": "Normal başvuru",
+  "feesPerPerson": {
+    "individual": 450,
+    "delegation": 425
   }
 }
