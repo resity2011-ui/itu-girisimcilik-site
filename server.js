@@ -6,6 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { DatabaseSync, backup: sqliteBackup } = require('node:sqlite');
+const { createSupabaseStore } = require('./supabase-store.js');
 
 const ROOT = path.join(__dirname, 'public');
 // Keep persistent data outside the project folder so replacing/re-extracting the ZIP cannot erase applications.
@@ -38,6 +39,10 @@ const TYPES = {
 };
 const rateLimits = new Map();
 let db = null;
+// On Vercel the disk is read-only or temporary, so applications go to Supabase and SQLite is never opened.
+const supabase = createSupabaseStore(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
+const CLOUD = Boolean(process.env.VERCEL) || Boolean(supabase);
+const storageIsReady = () => CLOUD ? Boolean(supabase) : Boolean(db);
 let writeQueue = Promise.resolve();
 const MEB_INDEX_URL = 'https://www.meb.gov.tr/baglantilar/okullar/index.php';
 const MEB_AJAX_URL = 'https://www.meb.gov.tr/baglantilar/okullar/okullar_ajax.php';
@@ -289,7 +294,7 @@ function schoolDirectoryStatus() {
 function adminAccessIsEnabled() {
   // Technical access is protected by a strong admin password and an encryption key.
   // School approval is disclosed separately and is not silently represented as granted.
-  return Boolean(DATA_ENCRYPTION_KEY) && ADMIN_PASSWORD.length >= 24 && Boolean(db);
+  return Boolean(DATA_ENCRYPTION_KEY) && ADMIN_PASSWORD.length >= 24 && storageIsReady();
 }
 
 function applicationIntakeIsEnabled(config = readLegalConfig()) {
@@ -299,7 +304,7 @@ function applicationIntakeIsEnabled(config = readLegalConfig()) {
     && nonEmpty(config.privacyNoticeVersion)
     && Boolean(DATA_ENCRYPTION_KEY)
     && ADMIN_PASSWORD.length >= 24
-    && Boolean(db);
+    && storageIsReady();
 }
 
 function siteStatus() {
@@ -408,7 +413,10 @@ function dbInsertRecord(record, ignoreDuplicate = false) {
 }
 
 function dbReadApplications() {
-  const rows = db.prepare('SELECT id,event,status,created_at,updated_at,encrypted_payload FROM applications ORDER BY created_at DESC, rowid DESC').all();
+  return openRows(db.prepare('SELECT id,event,status,created_at,updated_at,encrypted_payload FROM applications ORDER BY created_at DESC, rowid DESC').all());
+}
+
+function openRows(rows) {
   return rows.map(row => {
     const item = decryptPayload(row.encrypted_payload);
     // Keep status/timestamps authoritative in the database columns too.
@@ -617,6 +625,7 @@ async function migrateLegacyFiles() {
 }
 
 async function initializeDatabase() {
+  if (CLOUD) return;
   const resolvedDataDir = path.resolve(DATA_DIR);
   if (resolvedDataDir === ROOT || resolvedDataDir.startsWith(ROOT + path.sep)) throw new Error('Veritabanı public klasörünün dışında tutulmalıdır.');
   await fs.promises.mkdir(DATA_DIR, { recursive: true });
@@ -683,9 +692,14 @@ async function initializeDatabase() {
   await pruneBackups();
 }
 
-function readApplications() { return dbReadApplications(); }
+async function readApplications() { return supabase ? openRows(await supabase.list()) : dbReadApplications(); }
 
 async function insertApplication(record) {
+  if (supabase) {
+    return supabase.insert({
+      id: record.id, event: record.event, status: record.status, created_at: record.createdAt, encrypted_payload: encryptPayload(record)
+    });
+  }
   return withWriteLock(async () => {
     transaction(() => dbInsertRecord(record));
     await protectDatabaseFiles();
@@ -695,6 +709,7 @@ async function insertApplication(record) {
 }
 
 async function changeApplicationStatus(id, status) {
+  if (supabase) return supabase.setStatus(id, status, new Date().toISOString());
   return withWriteLock(async () => {
     const updatedAt = new Date().toISOString();
     const changed = transaction(() => {
@@ -717,6 +732,7 @@ async function changeApplicationStatus(id, status) {
 }
 
 async function deleteApplication(id) {
+  if (supabase) return supabase.remove(id);
   return withWriteLock(async () => {
     const exists = db.prepare('SELECT 1 AS found FROM applications WHERE id=?').get(id);
     if (!exists) return false;
@@ -741,6 +757,8 @@ function isAdmin(req) {
 }
 
 function clientIp(req) {
+  // Vercel sets x-real-ip itself; other forwarded headers could be forged by the visitor there.
+  if (process.env.VERCEL) return String(req.headers['x-real-ip'] || '').trim() || 'unknown';
   const cloudflareIp = String(req.headers['cf-connecting-ip'] || '').trim();
   return cloudflareIp || req.socket.remoteAddress || 'unknown';
 }
@@ -916,6 +934,7 @@ async function scrubBackupFiles({ id = null, createdBefore = null } = {}) {
 }
 
 async function eraseApplicationEverywhere(id) {
+  if (supabase) return supabase.remove(id);
   return withWriteLock(async () => {
     const exists = db.prepare('SELECT 1 AS found FROM applications WHERE id=?').get(id);
     // Remove every retained copy first; if the cleanup cannot be completed, do not report erasure.
@@ -934,11 +953,19 @@ async function eraseApplicationEverywhere(id) {
 async function purgeExpiredApplications() {
   const config = readLegalConfig();
   const daysAfterEvent = Number.isInteger(config.retentionDaysAfterEvent) ? Math.max(1, Math.min(365, config.retentionDaysAfterEvent)) : 30;
-  if (!db) return;
+  if (!storageIsReady()) return;
   const eventEnds = {
     mindon: new Date('2027-03-20T19:30:00+03:00').getTime(),
     beeyond: new Date('2027-05-08T19:30:00+03:00').getTime()
   };
+  if (supabase) {
+    for (const [event, endsAt] of Object.entries(eventEnds)) {
+      if (Date.now() <= endsAt + daysAfterEvent * 86400000) continue;
+      const removed = await supabase.removeEvent(event);
+      if (removed) console.log(`${removed} eski ${event} başvurusu, etkinlik bitişinden ${daysAfterEvent} gün sonra silindi.`);
+    }
+    return;
+  }
   return withWriteLock(async () => {
     const rows = db.prepare('SELECT id,event,created_at FROM applications').all();
     const expired = rows.filter(row => eventEnds[row.event] && Date.now() > eventEnds[row.event] + daysAfterEvent * 86400000);
@@ -993,6 +1020,7 @@ async function handleApi(req, res, url) {
     const query = clean(url.searchParams.get('q'), 80);
     if (query.length < 2) return send(res, 200, { schools: [], ...schoolDirectoryStatus() });
     if (!hitRateLimit(req, 'school-search', 120, 60 * 1000)) return send(res, 429, { error: 'Okul araması için kısa bir süre bekle.' });
+    if (CLOUD) return send(res, 200, { schools: [], ...schoolDirectoryStatus() });
     try {
       const schools = searchLocalHighSchools(query);
       return send(res, 200, { schools, ...schoolDirectoryStatus(), sourceMode: 'local-sqlite' });
@@ -1051,8 +1079,18 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (url.pathname === '/api/cron/purge' && req.method === 'GET') {
+    const secret = process.env.CRON_SECRET || '';
+    if (secret.length < 16 || req.headers.authorization !== `Bearer ${secret}`) return send(res, 401, { error: 'Yetkisiz.' });
+    await purgeExpiredApplications();
+    return send(res, 200, { ok: true });
+  }
+
   if (url.pathname.startsWith('/api/admin/')) {
     if (!requireAdmin(req, res)) return true;
+    if (CLOUD && url.pathname === '/api/admin/database' && req.method === 'GET') return send(res, 200, { engine: 'Supabase' });
+    if (CLOUD && url.pathname === '/api/admin/backups' && req.method === 'GET') return send(res, 200, { backups: [] });
+    if (CLOUD && /^\/api\/admin\/(?:backups|schools)/.test(url.pathname)) return send(res, 405, { error: 'Bu işlem yalnızca bilgisayarda çalışan sürümde var.' });
     if (url.pathname === '/api/admin/schools/sync' && req.method === 'POST') {
       if (schoolSyncPromise) return send(res, 202, { ok: true, message: 'Okul listesi zaten güncelleniyor.', ...schoolDirectoryStatus() });
       const result = await syncMebSchoolDirectory({ force: true });
@@ -1060,7 +1098,7 @@ async function handleApi(req, res, url) {
       return send(res, 200, { ok: true, message: `${result.count} lise kaydı güncellendi.`, ...schoolDirectoryStatus() });
     }
     if (url.pathname === '/api/admin/applications' && req.method === 'GET') {
-      try { return send(res, 200, { applications: readApplications() }); }
+      try { return send(res, 200, { applications: await readApplications() }); }
       catch (error) { console.error('Başvurular okunamadı:', error.message); return send(res, 500, { error: 'Başvurular okunamadı. DATA_ENCRYPTION_KEY değerini kontrol et.' }); }
     }
     if (url.pathname === '/api/admin/database' && req.method === 'GET') {
@@ -1124,7 +1162,7 @@ const server = http.createServer(async (req, res) => {
   try { url = new URL(req.url, 'http://localhost'); }
   catch { return send(res, 400, 'Bad Request', 'text/plain; charset=utf-8'); }
 
-  if (url.pathname === '/healthz') return send(res, 200, { ok: true, database: Boolean(db) });
+  if (url.pathname === '/healthz') return send(res, 200, { ok: true, database: storageIsReady() });
 
   if (url.pathname.startsWith('/api/')) {
     try {
@@ -1193,6 +1231,7 @@ const retentionTimer = setInterval(() => purgeExpiredApplications().catch(error 
 retentionTimer.unref();
 
 const backupTimer = setInterval(async () => {
+  if (CLOUD) return;
   try { await withWriteLock(() => createDatabaseBackup('auto')); }
   catch (error) { console.error('Otomatik veritabanı yedeği alınamadı:', error.message); }
 }, BACKUP_INTERVAL_MS);
@@ -1202,7 +1241,7 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 async function ensureCampusPhotoAssets() {
-  if (process.env.SKIP_CAMPUS_IMAGE_DOWNLOAD === '1') return;
+  if (CLOUD || process.env.SKIP_CAMPUS_IMAGE_DOWNLOAD === '1') return;
   const assetsDir = path.join(ROOT, 'assets');
   await fs.promises.mkdir(assetsDir, { recursive: true });
   const remoteAssets = [
@@ -1233,13 +1272,14 @@ initializeDatabase().then(async () => {
   server.listen(PORT, HOST, () => {
     console.log('Okul fotoğrafları yerel asset dosyalarından sunuluyor; görsel görüntülemek için dış bağlantı gerekmez.');
     console.log(`İTÜ MTAL Girişimcilik Kulübü sitesi: http://${HOST}:${PORT}`);
-    console.log(`Veritabanı: SQLite (${DATABASE_FILE}) | WAL + FULL synchronous`);
-    console.log(`Yedek klasörü: ${BACKUP_DIR} | Yedek kopyası saklama: ${BACKUP_RETENTION_DAYS} gün | Otomatik yedek: 6 saatte bir`);
+    console.log(CLOUD ? `Veritabanı: Supabase (${supabase ? 'bağlantı bilgileri tanımlı' : 'SUPABASE_URL ve SUPABASE_SECRET_KEY eksik'})` : `Veritabanı: SQLite (${DATABASE_FILE}) | WAL + FULL synchronous`);
+    if (!CLOUD) console.log(`Yedek klasörü: ${BACKUP_DIR} | Yedek kopyası saklama: ${BACKUP_RETENTION_DAYS} gün | Otomatik yedek: 6 saatte bir`);
     console.log(`MindOn’27 başvuruları: ${applicationIntakeIsEnabled() ? (getApplicationSettings().isOpen ? 'AÇIK' : '10 Ocak 2027’de açılacak') : 'KAPALI (parola/şifreleme anahtarı/veritabanı kontrol edilmeli)'}`);
     console.log(`Yönetim paneli: ${adminAccessIsEnabled() ? 'PAROLA İLE KORUNUYOR' : 'KAPALI (parola veya şifreleme anahtarı eksik)'}`);
     console.warn('Bilgi: Okul yönetiminin başvuru formu için resmî onayı bulunmadığı site üzerinde açıkça belirtilir. Başvuru sayfasındaki KVKK bilgilendirmesini okuyun.');
     if (ADMIN_PASSWORD.length < 24) console.warn('Bilgi: Yönetim paneli için en az 24 karakterli ADMIN_PASSWORD gerekir.');
     if (!DATA_ENCRYPTION_KEY) console.warn('Bilgi: Başvuru verileri için 64 karakter hex DATA_ENCRYPTION_KEY gerekir.');
+    if (CLOUD) return;
     const schoolCount = getSchoolDirectoryCount();
     if (schoolCount > 0) {
       console.log(`Çevrimdışı lise listesi: ${schoolCount.toLocaleString('tr-TR')} kayıt hazır.`);

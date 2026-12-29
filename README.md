@@ -22,6 +22,17 @@ Node.js 22.16 veya üzeri gerekir. Site kulübün tanıtımı ve MindOn’27 bir
 - MindOn başvurularında 9–12. sınıf seçilebilir.
 - Başvuru 10 Ocak 2027 öncesinde hem formda hem sunucu tarafında kapalıdır.
 
+## Yayın (Vercel ve Supabase)
+
+`main` dalı Vercel'de yayınlanır. Vercel'in diski kalıcı olmadığı için başvurular orada Supabase'e yazılır; tablo `supabase/migrations/` içindedir. Vercel projesinde şu ortam değişkenleri gerekir:
+
+- `SUPABASE_URL` ve `SUPABASE_SECRET_KEY`: Supabase projesinin adresi ve gizli anahtarı.
+- `ADMIN_PASSWORD`: en az 24 karakter.
+- `DATA_ENCRYPTION_KEY`: 64 karakter hex. Kaybolursa başvurular okunamaz; güvenli bir yerde ayrıca sakla ve başvuru geldikten sonra değiştirme.
+- `CRON_SECRET`: en az 16 karakter. Etkinlikten 30 gün sonra kayıtları silen günlük görev için.
+
+Bunlar eksikse site açılır ama başvuru almaz. Bu sürümde panelden yedekleme ve MEB okul araması yoktur; okul adı elle yazılır, başvurular CSV olarak indirilebilir. Silinen başvuru geri alınamaz.
+
 ## Yönetim paneli
 
 `/admin` adresinde başvurular görüntülenir. Bireysel veya delegasyon başvuruları, her üyenin bilgileri, ortak yanıtlar, başvuru ücreti ve KVKK kayıtları gösterilir. Durum değiştirilebilir, CSV indirilebilir, başvuru silinebilir ve veritabanı yedeği oluşturulabilir.

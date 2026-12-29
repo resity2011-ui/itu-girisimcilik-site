@@ -31,10 +31,10 @@
       <p class="muted">Panel parolası sunucu yöneticisi tarafından <code>ADMIN_PASSWORD</code> ortam değişkeninde belirlenir.</p>
     </section>
     <section class="dashboard hidden" id="dashboard">
-      <div class="head"><div><h1>Etkinlik başvuruları</h1><p class="muted">Başvurular SQLite veritabanında saklanır; kişisel alanlar şifrelenir. Durum değişiklikleri veritabanına işlenir.</p></div><div class="actions"><button class="btn secondary" id="refresh">Yenile</button><button class="btn secondary" id="export">CSV dışa aktar</button><button class="btn" id="logout">Çıkış</button></div></div>
+      <div class="head"><div><h1>Etkinlik başvuruları</h1><p class="muted">Başvurular veritabanında saklanır; kişisel alanlar şifrelenir. Durum değişiklikleri veritabanına işlenir.</p></div><div class="actions"><button class="btn secondary" id="refresh">Yenile</button><button class="btn secondary" id="export">CSV dışa aktar</button><button class="btn" id="logout">Çıkış</button></div></div>
       <div class="stats"><div class="stat"><span>Toplam başvuru</span><strong id="total-count">0</strong></div><div class="stat"><span>Beeyond</span><strong id="beeyond-count">0</strong></div><div class="stat"><span>MindOn</span><strong id="mindon-count">0</strong></div><div class="stat"><span>Yeni / Ön kayıt</span><strong id="new-count">0</strong></div></div>
-      <section class="backup-panel"><h2>Veritabanı ve yedekler</h2><p id="database-summary">Veritabanı durumu yükleniyor…</p><div class="backup-actions"><button class="btn secondary" id="make-backup" type="button">Şimdi yedek oluştur</button><select id="backup-select" aria-label="Geri yüklenecek yedek"><option value="">Yedek seç</option></select><button class="btn secondary" id="restore-backup" type="button" disabled>Seçili yedeği geri yükle</button></div><p class="backup-warning">Geri yükleme, canlı veritabanını seçilen yedeğe döndürür; sonraki kayıtlar geri alınabilir. Normal kaldırma işlemleri 14 günlük kurtarma yedeğinde kalabilir. “Tamamen sil” işlemi kaydı tüm veritabanı yedeklerinden de çıkarır.</p><p class="backup-message" id="backup-message" role="status"></p></section>
-      <section class="backup-panel"><h2>Çevrimdışı lise seçenekleri</h2><p id="school-directory-summary">MEB lise dizini durumu yükleniyor…</p><div class="backup-actions"><button class="btn secondary" id="sync-schools" type="button">MEB lise listesini güncelle</button></div><p class="backup-message" id="school-directory-message" role="status"></p></section>
+      <section class="backup-panel" data-local-only><h2>Veritabanı ve yedekler</h2><p id="database-summary">Veritabanı durumu yükleniyor…</p><div class="backup-actions"><button class="btn secondary" id="make-backup" type="button">Şimdi yedek oluştur</button><select id="backup-select" aria-label="Geri yüklenecek yedek"><option value="">Yedek seç</option></select><button class="btn secondary" id="restore-backup" type="button" disabled>Seçili yedeği geri yükle</button></div><p class="backup-warning">Geri yükleme, canlı veritabanını seçilen yedeğe döndürür; sonraki kayıtlar geri alınabilir. Normal kaldırma işlemleri 14 günlük kurtarma yedeğinde kalabilir. “Tamamen sil” işlemi kaydı tüm veritabanı yedeklerinden de çıkarır.</p><p class="backup-message" id="backup-message" role="status"></p></section>
+      <section class="backup-panel" data-local-only><h2>Çevrimdışı lise seçenekleri</h2><p id="school-directory-summary">MEB lise dizini durumu yükleniyor…</p><div class="backup-actions"><button class="btn secondary" id="sync-schools" type="button">MEB lise listesini güncelle</button></div><p class="backup-message" id="school-directory-message" role="status"></p></section>
       <div class="filters"><select id="event-filter"><option value="all">Tüm etkinlikler</option><option value="beeyond">Beeyond</option><option value="mindon">MindOn</option></select><select id="status-filter"><option value="all">Tüm durumlar</option><option>Ön kayıt</option><option>Yeni</option><option>İnceleniyor</option><option>Kabul edildi</option><option>Reddedildi</option></select><input id="search" type="search" placeholder="İsim, telefon, okul veya e-posta ara"></div>
       <div class="list" id="application-list"><div class="empty">Başvurular yükleniyor…</div></div>
     </section>
@@ -45,6 +45,7 @@
   let password = '';
   let items = [];
   let backupItems = [];
+  let cloud = false;
   const login = $('#login-panel'), dashboard = $('#dashboard');
   const eventName = value => value === 'beeyond' ? 'Beeyond İnovasyon Kampı' : 'MindOn’27';
   // Records saved before the single-period pricing still carry the old phase and no per-person fee.
@@ -76,7 +77,9 @@
   }
   async function load() {
     const [data, backupData, database, schools] = await Promise.all([api('/api/admin/applications'), api('/api/admin/backups'), api('/api/admin/database'), api('/api/schools/status')]);
-    items = data.applications || []; backupItems = backupData.backups || []; render(); renderBackups(database); renderSchoolDirectory(schools);
+    items = data.applications || []; backupItems = backupData.backups || []; cloud = database.engine === 'Supabase';
+    document.querySelectorAll('[data-local-only]').forEach(node => node.classList.toggle('hidden', cloud));
+    render(); if (!cloud) { renderBackups(database); renderSchoolDirectory(schools); }
   }
   function renderBackups(database) {
     const select = $('#backup-select'); const previous = select.value; select.replaceChildren();
@@ -136,9 +139,9 @@
       const actions=el('div','app-actions'); const select=el('select');
       ['Ön kayıt','Yeni','İnceleniyor','Kabul edildi','Reddedildi'].forEach(status=>{const o=el('option','',status);o.value=status;o.selected=item.status===status;select.append(o);});
       select.addEventListener('change',async()=>{select.disabled=true;try{await api('/api/admin/applications/'+item.id,{method:'PATCH',body:JSON.stringify({status:select.value})});item.status=select.value;render();}catch(e){alert(e.message);select.disabled=false;}});
-      const del=el('button','btn danger','Kaldır'); del.type='button'; del.addEventListener('click',async()=>{if(!confirm(`${heading} başvurusunu aktif veritabanından kaldırmak istiyor musun?`))return;try{await api('/api/admin/applications/'+item.id,{method:'DELETE'});items=items.filter(x=>x.id!==item.id);render();}catch(e){alert(e.message);}});
+      const del=el('button','btn danger',cloud ? 'Sil' : 'Kaldır'); del.type='button'; del.addEventListener('click',async()=>{if(!confirm(cloud ? `${heading} başvurusu kalıcı olarak silinecek, geri alınamaz. Devam edilsin mi?` : `${heading} başvurusunu aktif veritabanından kaldırmak istiyor musun?`))return;try{await api('/api/admin/applications/'+item.id,{method:'DELETE'});items=items.filter(x=>x.id!==item.id);render();}catch(e){alert(e.message);}});
       const erase=el('button','btn irreversible','Tamamen sil'); erase.type='button'; erase.addEventListener('click',async()=>{if(!confirm(`${heading} başvurusunu ana veritabanından VE tüm yedeklerden geri getirilemeyecek şekilde silmek istiyor musun?`))return;erase.disabled=true;try{await api('/api/admin/applications/'+item.id+'/erase',{method:'POST',body:'{}'});items=items.filter(x=>x.id!==item.id);render();$('#backup-message').textContent='Kayıt ana veritabanından ve mevcut yedeklerden silindi.';await load();}catch(e){alert(e.message);erase.disabled=false;}});
-      actions.append(select,del,erase);card.append(main,actions);list.append(card);
+      actions.append(select,del); if (!cloud) actions.append(erase);card.append(main,actions);list.append(card);
     }
   }
   $('#login-form').addEventListener('submit',async e=>{e.preventDefault();password=$('#password').value;$('#login-message').textContent='';try{await load();login.classList.add('hidden');dashboard.classList.remove('hidden');}catch(err){password='';$('#password').value='';$('#login-message').textContent=err.message;}});

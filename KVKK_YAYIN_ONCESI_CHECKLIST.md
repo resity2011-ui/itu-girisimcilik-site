@@ -15,7 +15,7 @@ MindOn için yalnızca 9–12. sınıf başvuruları kabul edilir. Beeyond için
 
 ## Form ve kayıt güvenliği
 
-- Kayıtlar SQLite veritabanına yazılır; kişisel alanlar AES-256-GCM ile şifrelenir.
+- Yayındaki sitede kayıtlar Supabase'e (AB), bilgisayarda çalışan sürümde SQLite'a yazılır; kişisel alanlar AES-256-GCM ile şifrelenir. Yurt dışı aktarım (Vercel, Supabase) için KVKK 9. madde ayrıca değerlendirilmelidir.
 - Yönetim paneli, 24 karakter ve üzeri yönetici parolası ile şifreleme anahtarı gerektirir.
 - Başvuru veritabanı site dosyalarının dışında tutulur; otomatik ve manuel yedekler bulunur.
 - Kayıtlar ilgili etkinliğin bitişinden 30 gün sonra veritabanı ve mevcut yedeklerden temizlenir.
