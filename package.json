@@ -1,0 +1,12 @@
+{
+  "name": "itu-mtal-girisimcilik-kulubu",
+  "version": "1.2.0",
+  "private": true,
+  "description": "İTÜ MTAL Girişimcilik Kulübü sitesi; SQLite veritabanı, şifreleme ve yedekleme içerir.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.16"
+  }
+}

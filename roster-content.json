@@ -1,0 +1,36 @@
+{
+  "leadership": [
+    {
+      "name": "Yusuf Göçmen",
+      "role": "Genel Başkan"
+    },
+    {
+      "name": "Ferhat Ege Efe",
+      "role": "Başkan Yardımcısı"
+    },
+    {
+      "name": "Veysi Gülseren",
+      "role": "Danışman Öğretmen"
+    },
+    {
+      "name": "Poyraz Demir",
+      "role": "Yönetim Kurulu Üyesi"
+    },
+    {
+      "name": "Yusuf Kemal Pilanalı",
+      "role": "Yönetim Kurulu Üyesi"
+    },
+    {
+      "name": "Ahmet Can Oruç",
+      "role": "Yönetim Kurulu Üyesi"
+    },
+    {
+      "name": "Enis Demir Sezgin",
+      "role": "Yönetim Kurulu Üyesi"
+    },
+    {
+      "name": "Tuna Yıldız",
+      "role": "Yönetim Kurulu Üyesi"
+    }
+  ]
+}

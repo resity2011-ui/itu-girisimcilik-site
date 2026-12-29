@@ -1,1 +1,44 @@
-# itu-girisimcilik-site
+# İTÜ MTAL Girişimcilik Kulübü Web Sitesi
+
+Node.js 22.16 veya üzeri gerekir. Site kulübün tanıtımı ve MindOn’27 bireysel/delegasyon başvuruları içindir; okulun resmî kayıt sistemi olarak tanıtılmaz. Okul yönetiminin başvuru formu için resmî onayı bulunmadığı sayfada açıkça belirtilir.
+
+## Windows'ta başlatma
+
+1. ZIP'i çıkart.
+2. `start-site.bat` dosyasına çift tıkla.
+3. İlk çalıştırmada yönetici parolası ve şifreleme anahtarı güvenli şekilde oluşturulur. Yönetici parolasını güvenli bir yere kaydet.
+4. Site `http://127.0.0.1:3000`, yönetim paneli `http://127.0.0.1:3000/admin`, KVKK sayfası `http://127.0.0.1:3000/privacy` adresinde açılır.
+
+## MindOn’27 başvuruları
+
+- Erken başvuru 10 Ocak 2027 tarihinde açılır. Şu anda sitede yalnızca erken başvuru ücreti olan 400 TL gösterilir.
+- Normal başvuru ve geç başvuru ücretleri yapılandırmada saklıdır; henüz ziyaretçiye gösterilmez.
+- Bireysel başvuruda tek katılımcının bilgileri alınır.
+- Delegasyon başvurusunda 2–30 üyenin ad-soyad, okul, sınıf, telefon ve e-posta bilgileri ayrı ayrı girilir.
+- Önceki girişimcilik etkinliği deneyimi, motivasyon mektubu ve PR beklentileri delegasyon için ortak yanıtlanır.
+- Motivasyon mektubu en az 100 kelime olmalıdır.
+- Alerji/özel durum alanı isteğe bağlıdır. Bu alana bilgi girilirse ilgili katılımcıdan ayrı açık rıza alınır.
+- MindOn başvurularında 9–12. sınıf seçilebilir.
+- Başvuru 10 Ocak 2027 öncesinde hem formda hem sunucu tarafında kapalıdır.
+
+## Yönetim paneli
+
+`/admin` adresinde başvurular görüntülenir. Bireysel veya delegasyon başvuruları, her üyenin bilgileri, ortak yanıtlar, başvuru ücreti ve KVKK kayıtları gösterilir. Durum değiştirilebilir, CSV indirilebilir, başvuru silinebilir ve veritabanı yedeği oluşturulabilir.
+
+## Veritabanı ve yedekleme
+
+Windows varsayılan veritabanı `%APPDATA%\ITUMTAL-Girisimcilik-Kulubu\data\applications.sqlite` konumundadır. Veritabanı proje klasörünün dışında tutulur; ZIP'i yenilemek başvuruları silmez. Başvuru verileri AES-256-GCM ile şifrelenir. Otomatik ve manuel yedekleme vardır. `credentials.json` dosyasını ve içindeki şifreleme anahtarını kaybetme veya paylaşma.
+
+## Yeni Etiler kampüsü fotoğrafları
+
+- `public/assets/school-campus.webp` kulübün sağladığı yeni bina havadan görünümüdür.
+- `campus-courtyard.webp` ve `campus-corridor.webp` gerçek yeni Etiler kampüs fotoğraflarıdır. Sunucu ilk kez internet erişimi bulduğunda indirir ve `public/assets` içine kaydeder. Sonraki açılışlarda yerel dosyalar kullanılır.
+- Fotoğraf kaynakları `ASSET_CREDITS.md` dosyasında listelenmiştir. Eski okul binası fotoğrafları sayfada kullanılmaz.
+
+## Cloudflare Quick Tunnel
+
+Önce `start-site.bat` ile sunucuyu aç. İkinci PowerShell penceresinde `start-cloudflare-tunnel.bat` dosyasını çalıştır. `cloudflared` kurulu olmalıdır: https://developers.cloudflare.com/tunnel/downloads/ . Quick Tunnel geçici erişim sağlar; kalıcı kullanım için alan adına bağlı adlandırılmış Tunnel gerekir.
+
+## KVKK
+
+Başvuru formunun KVKK aydınlatma metni `/privacy` adresindedir. Aydınlatma kutusu ile alerji/özel durum alanındaki ayrı açık rıza birbirinden ayrıdır. Reşit olmayan katılımcılar için veli/yasal temsilci sürecinin fiilen tamamlanması gerekir. Bu yazılım teknik güvenlik önlemleri sağlar ancak tek başına hukuki uygunluk garantisi vermez.
