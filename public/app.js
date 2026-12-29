@@ -89,7 +89,7 @@
       results.replaceChildren();
       if (!Array.isArray(schools) || !schools.length) return showMessage('Eşleşen okul bulunamadı');
       const heading = document.createElement('div'); heading.className = 'school-results-topbar';
-      const label = document.createElement('span'); label.textContent = 'OKUL SEÇENEKLERİ';
+      const label = document.createElement('span'); label.textContent = 'Okul seçenekleri';
       const count = document.createElement('span'); count.className = 'school-results-count'; count.textContent = `${schools.length} sonuç`;
       heading.append(label, count); results.append(heading);
       const list = document.createElement('div'); list.className = 'school-results-list';
@@ -98,7 +98,7 @@
         option.id = `school-option-${memberSequence}-${index}`; option.setAttribute('role', 'option'); option.setAttribute('aria-selected', 'false');
         const copy = document.createElement('span'); copy.className = 'school-result-copy';
         const name = document.createElement('strong'); name.textContent = school.label || school.name || '';
-        const meta = document.createElement('small'); meta.textContent = [school.district, school.province].filter(Boolean).join(' · ');
+        const meta = document.createElement('small'); meta.textContent = [school.district, school.province].filter(Boolean).join(', ');
         copy.append(name, meta); option.append(copy);
         option.addEventListener('pointerdown', event => event.preventDefault());
         option.addEventListener('click', () => selectSchool(school.label || school.name || ''));
@@ -266,7 +266,7 @@
         status.textContent = 'Erken başvurular 10 Ocak 2027’de açılıyor.';
         submitButton.textContent = 'Başvurular 10 Ocak’ta açılıyor';
       } else {
-        status.textContent = `${data.phaseLabel} · ${data.fee} TL`;
+        status.textContent = `${data.phaseLabel}: ${data.fee} TL`;
         submitButton.textContent = 'Başvuruyu gönder';
       }
       const feeLabel = $('#application-current-fee');
@@ -353,15 +353,25 @@
       if (!response.ok) return;
       const roster = await response.json();
       target.replaceChildren();
-      (roster.leadership || []).forEach(person => {
-        if (/\|/u.test(person.name)) return;
-        const card = document.createElement('article'); card.className = 'leader-card';
-        const avatar = document.createElement('div'); avatar.className = 'leader-avatar'; avatar.setAttribute('aria-hidden', 'true');
-        avatar.textContent = person.name.split(/\s+/).slice(0, 2).map(x => x[0]).join('').toLocaleUpperCase('tr-TR');
-        const name = document.createElement('h3'); name.textContent = person.name;
-        const role = document.createElement('p'); role.textContent = person.role;
-        card.append(avatar, name, role); target.append(card);
-      });
+      // Club leads get the larger cards; the board follows in its own row.
+      const boardRole = 'Yönetim Kurulu Üyesi';
+      const people = (roster.leadership || []).filter(person => !/\|/u.test(person.name));
+      const leads = people.filter(person => person.role !== boardRole);
+      const board = people.filter(person => person.role === boardRole);
+      const list = (className, items) => {
+        const ul = document.createElement('ul'); ul.className = className;
+        items.forEach(person => {
+          const item = document.createElement('li'); item.className = 'person glow';
+          const mark = document.createElement('span'); mark.className = 'person-mark'; mark.setAttribute('aria-hidden', 'true');
+          mark.textContent = person.name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('tr-TR');
+          const name = document.createElement('strong'); name.textContent = person.name;
+          const role = document.createElement('span'); role.className = 'person-role'; role.textContent = person.role;
+          item.append(mark, name, role); ul.append(item);
+        });
+        return ul;
+      };
+      if (leads.length) target.append(list('roster-leads', leads));
+      if (board.length) target.append(list('roster-board', board));
       const notice = $('#public-roster-notice');
       if (notice) notice.hidden = true;
     } catch { /* Keep the simple page usable if the optional roster is unavailable. */ }
@@ -373,17 +383,14 @@
     img.addEventListener('error', hideFailed, { once: true });
     if (img.complete && img.naturalWidth === 0) hideFailed();
   });
-  const mainCampusImage = $('#school-entrance-photo');
-  mainCampusImage?.addEventListener('error', () => {
-    mainCampusImage.src = 'assets/school-campus.webp';
-    mainCampusImage.alt = 'İTÜ MTAL Etiler yeni kampüsünün havadan görünümü';
-  }, { once: true });
   $$('.menu-toggle').forEach(button => button.addEventListener('click', () => {
     const nav = $('#main-nav'); const open = button.getAttribute('aria-expanded') !== 'true';
     button.setAttribute('aria-expanded', String(open)); nav?.classList.toggle('is-open', open);
+    button.setAttribute('aria-label', open ? 'Menüyü kapat' : 'Menüyü aç');
   }));
   $$('#main-nav a').forEach(link => link.addEventListener('click', () => {
     $('#main-nav')?.classList.remove('is-open'); $('.menu-toggle')?.setAttribute('aria-expanded', 'false');
+    $('.menu-toggle')?.setAttribute('aria-label', 'Menüyü aç');
   }));
   $('#year').textContent = new Date().getFullYear();
   loadLeadership();
