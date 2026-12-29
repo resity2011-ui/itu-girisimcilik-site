@@ -1,0 +1,12 @@
+{
+  "name": "itu-mtal-scene",
+  "private": true,
+  "description": "Ana sayfadaki 3B arı. Değişiklikten sonra: npm install && npm run build",
+  "scripts": {
+    "build": "esbuild bee.js --bundle --minify --format=iife --target=es2020 --legal-comments=eof --outfile=../public/scene.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

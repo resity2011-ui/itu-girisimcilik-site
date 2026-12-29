@@ -353,7 +353,7 @@
       if (!response.ok) return;
       const roster = await response.json();
       target.replaceChildren();
-      // The board is listed together under its shared title; everyone else is shown with their own role.
+      // Club leads get the larger cards; the board follows in its own row.
       const boardRole = 'Yönetim Kurulu Üyesi';
       const people = (roster.leadership || []).filter(person => !/\|/u.test(person.name));
       const leads = people.filter(person => person.role !== boardRole);
@@ -361,22 +361,17 @@
       const list = (className, items) => {
         const ul = document.createElement('ul'); ul.className = className;
         items.forEach(person => {
-          const item = document.createElement('li');
+          const item = document.createElement('li'); item.className = 'person glow';
+          const mark = document.createElement('span'); mark.className = 'person-mark'; mark.setAttribute('aria-hidden', 'true');
+          mark.textContent = person.name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('tr-TR');
           const name = document.createElement('strong'); name.textContent = person.name;
-          item.append(name);
-          if (person.role !== boardRole) {
-            const role = document.createElement('span'); role.textContent = person.role; item.append(role);
-          }
-          ul.append(item);
+          const role = document.createElement('span'); role.className = 'person-role'; role.textContent = person.role;
+          item.append(mark, name, role); ul.append(item);
         });
         return ul;
       };
       if (leads.length) target.append(list('roster-leads', leads));
-      if (board.length) {
-        const title = document.createElement('h3'); title.textContent = 'Yönetim Kurulu Üyeleri';
-        const members = document.createElement('div'); members.className = 'roster-members';
-        members.append(title, list('roster-board', board)); target.append(members);
-      }
+      if (board.length) target.append(list('roster-board', board));
       const notice = $('#public-roster-notice');
       if (notice) notice.hidden = true;
     } catch { /* Keep the simple page usable if the optional roster is unavailable. */ }

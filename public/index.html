@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1420e6">
+  <meta name="theme-color" content="#030639">
   <meta name="description" content="İTÜ MTAL Girişimcilik Kulübü ve MindOn’27 etkinlik başvuruları.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="İTÜ MTAL Girişimcilik Kulübü">
@@ -11,18 +11,24 @@
   <meta property="og:image" content="assets/school-campus.webp">
   <title>İTÜ MTAL Girişimcilik Kulübü</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="fonts/archivo.css"><link rel="stylesheet" href="styles.css">
+  <link rel="preload" href="fonts/mona-sans-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/fonts.css"><link rel="stylesheet" href="styles.css">
   <script defer src="content.js"></script>
+  <script>document.documentElement.classList.add("js")</script>
   <script defer src="app.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="scene.js"></script>
 </head>
 <body>
+  <canvas class="aurora" id="aurora" aria-hidden="true"></canvas>
+  <canvas class="scene" id="scene" aria-hidden="true"></canvas>
   <a class="skip-link" href="#main">İçeriğe geç</a>
   <header class="site-header" id="top">
     <div class="container header-inner">
       <a class="brand" href="#top" aria-label="İTÜ MTAL Girişimcilik Kulübü ana sayfa"><img src="assets/logo-white.svg" alt="" width="2995" height="985"></a>
       <button class="menu-toggle" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="main-nav"><span></span><span></span></button>
       <nav class="main-nav" id="main-nav" aria-label="Ana menü">
+        <span class="nav-marker" aria-hidden="true"></span>
         <a href="#kulup">Kulüp</a>
         <a href="#ekip">Yönetim</a>
         <a href="#etkinlikler">Etkinlikler</a>
@@ -33,85 +39,81 @@
   </header>
 
   <main id="main">
-    <section class="hero">
-      <svg class="bee" fill-rule="evenodd" viewBox="0 0 1004 981" aria-hidden="true" focusable="false">
-  <path style="--x:-312px;--y:-416px;--r:18deg;--d:0ms" d="M0 0L231 239L639 351L639 257L421 70z"/>
-  <path style="--x:300px;--y:-425px;--r:-23deg;--d:55ms" d="M906 42L876 26L868 25L762 121L738 204L754 195L800 122z"/>
-  <path style="--x:371px;--y:-364px;--r:28deg;--d:110ms" d="M1003 74L910 89L797 184L810 191L906 129L976 108z"/>
-  <path style="--x:442px;--y:-273px;--r:-33deg;--d:165ms" d="M786 185L728 218L668 258L668 372L733 431L768 415L818 403L844 400L897 403L942 372L907 258zM778 315a37 37 0 1 0 74 0a37 37 0 1 0 -74 0z"/>
-  <path style="--x:-496px;--y:-155px;--r:38deg;--d:220ms" d="M127 418L384 475L602 373L348 305L254 349z"/>
-  <path style="--x:-174px;--y:490px;--r:-43deg;--d:275ms" d="M702 456L638 396L496 470L436 504L390 623L665 505z"/>
-  <path style="--x:-108px;--y:509px;--r:48deg;--d:330ms" d="M651 547L390 662L389 671L415 755L638 663L640 597z"/>
-  <path style="--x:-8px;--y:520px;--r:-53deg;--d:385ms" d="M664 817L655 796L644 751L639 699L429 786L513 865z"/>
-  <path style="--x:52px;--y:517px;--r:58deg;--d:440ms" d="M670 842L534 886L626 980z"/>
-</svg>
-
-      <div class="container hero-content">
-        <p class="hero-school">İstanbul Teknik Üniversitesi Mesleki ve Teknik Anadolu Lisesi</p>
-        <h1>Girişimcilik<br>Kulübü</h1>
-        <div class="hero-foot">
-          <p class="hero-copy">İTÜ MTAL öğrencilerinin fikir geliştirdiği, etkinlikler düzenlediği ve birlikte ürettiği öğrenci topluluğu.</p>
-          <div class="hero-actions">
-            <a class="button button-yellow" href="#etkinlikler">Etkinlikleri gör</a>
-            <a class="button button-line" href="#basvuru">MindOn başvurusu</a>
+    <section class="hero" id="hero">
+      <div class="container hero-grid">
+        <div class="hero-content">
+          <p class="hero-school" data-rise>İstanbul Teknik Üniversitesi Mesleki ve Teknik Anadolu Lisesi</p>
+          <h1><span class="school-plate" data-word>İTÜ MTAL</span> <span data-word>Girişimcilik</span> <span data-word>Kulübü</span></h1>
+          <p class="hero-copy" data-rise>İTÜ MTAL öğrencilerinin fikir geliştirdiği, etkinlikler düzenlediği ve birlikte ürettiği öğrenci topluluğu.</p>
+          <div class="hero-actions" data-rise>
+            <a class="button button-white" href="#etkinlikler">Etkinlikleri gör</a>
+            <a class="button button-glass" href="#basvuru">MindOn başvurusu</a>
           </div>
         </div>
+        <div class="hero-bee"><svg class="bee" viewBox="0 0 1004 981" fill-rule="evenodd" aria-hidden="true" focusable="false">
+        <defs><radialGradient id="bee-light" gradientUnits="userSpaceOnUse" cx="640" cy="240" r="900"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#eef1ff"/><stop offset="1" stop-color="#8d9cf5"/></radialGradient></defs>
+        <path fill="url(#bee-light)" d="M0 0L231 239L639 351L639 257L421 70z"/>
+        <path fill="url(#bee-light)" d="M906 42L876 26L868 25L762 121L738 204L754 195L800 122z"/>
+        <path fill="url(#bee-light)" d="M1003 74L910 89L797 184L810 191L906 129L976 108z"/>
+        <path fill="url(#bee-light)" d="M786 185L728 218L668 258L668 372L733 431L768 415L818 403L844 400L897 403L942 372L907 258zM778 315a37 37 0 1 0 74 0a37 37 0 1 0 -74 0z"/>
+        <path fill="url(#bee-light)" d="M127 418L384 475L602 373L348 305L254 349z"/>
+        <path fill="url(#bee-light)" d="M702 456L638 396L496 470L436 504L390 623L665 505z"/>
+        <path fill="url(#bee-light)" d="M651 547L390 662L389 671L415 755L638 663L640 597z"/>
+        <path fill="url(#bee-light)" d="M664 817L655 796L644 751L639 699L429 786L513 865z"/>
+        <path fill="url(#bee-light)" d="M670 842L534 886L626 980z"/>
+      </svg></div>
       </div>
     </section>
 
-    <section class="section" id="kulup">
-      <div class="container split">
+    <section class="section club" id="kulup">
+      <div class="container">
         <p class="section-name">Kulübü tanı</p>
-        <div class="about">
-          <h2>Girişimcilik Kulübü</h2>
-          <p class="about-lead">İTÜ MTAL öğrencilerinin fikir geliştirdiği, etkinlikler düzenlediği ve birlikte ürettiği öğrenci topluluğu.</p>
+        <h2 class="club-title">Girişimcilik Kulübü</h2>
+        <p class="club-lead" data-scrub>İTÜ MTAL öğrencilerinin fikir geliştirdiği, etkinlikler düzenlediği ve birlikte ürettiği öğrenci topluluğu.</p>
+        <div class="club-foot" data-reveal>
           <p>Kulüp çalışmaları ve etkinlik duyuruları için sosyal medya hesabımızı takip edebilirsin.</p>
-          <a class="text-link" href="https://www.instagram.com/itumtal.girisimcilik/" target="_blank" rel="noopener noreferrer">Kulüp Instagram hesabı</a>
+          <a class="button button-glass" href="https://www.instagram.com/itumtal.girisimcilik/" target="_blank" rel="noopener noreferrer">Kulüp Instagram hesabı</a>
         </div>
       </div>
     </section>
 
     <section class="campus" id="kampus">
-      <div class="container split campus-heading">
-        <p class="section-name">Kampüs</p>
-        <div>
+      <div class="campus-stage" data-stage>
+        <figure class="campus-hero"><img src="assets/school-campus.webp" alt="İTÜ MTAL Etiler yeni binasının havadan görünümü" width="1150" height="646"></figure>
+        <div class="campus-title">
+          <p class="section-name">Kampüs</p>
           <h2>İTÜ MTAL’nin yeni binası.</h2>
           <p>2026–2027 eğitim öğretim yılından itibaren Etiler’deki yeni binada hizmet veriliyor.</p>
         </div>
       </div>
-      <div class="campus-row">
-        <figure style="--ratio:1.78"><img src="assets/school-campus.webp" alt="İTÜ MTAL Etiler yeni binasının havadan görünümü" width="1150" height="646" loading="lazy"><figcaption>Havadan görünüm</figcaption></figure>
-        <figure style="--ratio:.75" data-campus-photo><img src="assets/campus-courtyard.webp" alt="İTÜ MTAL Etiler yeni kampüsünün avlusu" width="1200" height="1600" loading="lazy"><figcaption>Avlu</figcaption></figure>
-        <figure style="--ratio:.8245" data-campus-photo><img src="assets/campus-corridor.webp" alt="İTÜ MTAL Etiler yeni kampüsünün koridoru" width="681" height="826" loading="lazy"><figcaption>Koridor</figcaption></figure>
+      <div class="container campus-pair">
+        <figure data-campus-photo data-reveal><div class="frame"><img data-drift src="assets/campus-courtyard.webp" alt="İTÜ MTAL Etiler yeni kampüsünün avlusu" width="1200" height="1600" loading="lazy"></div><figcaption>Yeni kampüs, avlu</figcaption></figure>
+        <figure data-campus-photo data-reveal><div class="frame"><img data-drift src="assets/campus-corridor.webp" alt="İTÜ MTAL Etiler yeni kampüsünün koridoru" width="681" height="826" loading="lazy"></div><figcaption>Yeni kampüs, koridor</figcaption></figure>
       </div>
       <p class="container campus-source">İTÜ MTAL Etiler yeni kampüsünden fotoğraflar.</p>
     </section>
 
     <section class="section team" id="ekip">
       <div class="container">
-        <div class="split">
+        <div class="section-head" data-reveal>
           <p class="section-name">Kulüp yönetimi</p>
-          <div>
-            <h2>Yönetim ekibi.</h2>
-            <p>Kulüp yönetimi ve danışman öğretmen.</p>
-          </div>
+          <h2>Yönetim ekibi.</h2>
+          <p>Kulüp yönetimi ve danışman öğretmen.</p>
         </div>
         <div class="public-roster-notice" id="public-roster-notice" hidden><strong>Yönetim kadrosu hakkında bilgilendirme</strong><p id="public-roster-notice-text"></p><span id="public-roster-notice-version"></span></div>
-        <div class="roster" id="leadership-grid"></div>
+        <div class="roster" id="leadership-grid" data-reveal></div>
       </div>
     </section>
 
     <section class="section events" id="etkinlikler">
       <div class="container">
-        <div class="split">
+        <div class="section-head" data-reveal>
           <p class="section-name">2027 etkinlikleri</p>
-          <div>
-            <h2>Yaklaşan buluşmalar.</h2>
-            <p>Etkinliklerin güncel duyurularını ilgili Instagram hesaplarından takip edebilirsin.</p>
-          </div>
+          <h2>Yaklaşan buluşmalar.</h2>
+          <p>Etkinliklerin güncel duyurularını ilgili Instagram hesaplarından takip edebilirsin.</p>
         </div>
 
-        <article class="event">
+        <article class="event event-mindon glow">
           <div class="event-body">
             <p class="event-date"><time datetime="2027-03-20">20 Mart 2027</time></p>
             <h3>MindOn’27</h3>
@@ -123,15 +125,15 @@
               <div><dt>Erken başvuru</dt><dd>400 TL</dd></div>
             </dl>
             <p class="event-note">Erken başvurular 10 Ocak 2027’de açılıyor.</p>
-            <div class="event-actions"><a class="button button-yellow" href="#basvuru">Başvuru formu</a><a class="button button-line" href="https://www.instagram.com/mindonzirve/" target="_blank" rel="noopener noreferrer">MindOn duyuruları</a></div>
+            <div class="event-actions"><a class="button button-white" href="#basvuru">Başvuru formu</a><a class="button button-glass" href="https://www.instagram.com/mindonzirve/" target="_blank" rel="noopener noreferrer">MindOn duyuruları</a></div>
           </div>
-          <figure class="event-poster event-poster-cropped">
+          <figure data-tilt class="event-poster event-poster-cropped">
             <img src="assets/mindon-poster-old-date.webp" alt="MindOn duyuru afişi; güncel etkinlik tarihi 20 Mart 2027’dir." width="1280" height="1600" loading="lazy">
             <figcaption>Güncel etkinlik tarihi: 20 Mart 2027</figcaption>
           </figure>
         </article>
 
-        <article class="event event-flip">
+        <article class="event event-beeyond glow">
           <div class="event-body">
             <p class="event-date"><time datetime="2027-05-07/2027-05-08">7–8 Mayıs 2027</time></p>
             <h3>Beeyond İnovasyon Kampı</h3>
@@ -141,16 +143,16 @@
               <div><dt>Katılım</dt><dd>Ücretsiz</dd></div>
               <div><dt>Hedef</dt><dd>150 katılımcı</dd></div>
             </dl>
-            <div class="event-actions"><a class="button button-line" href="https://www.instagram.com/beeyond.itu/" target="_blank" rel="noopener noreferrer">Beeyond duyuruları</a></div>
+            <div class="event-actions"><a class="button button-glass" href="https://www.instagram.com/beeyond.itu/" target="_blank" rel="noopener noreferrer">Beeyond duyuruları</a></div>
           </div>
-          <figure class="event-poster"><img src="assets/beeyond-poster.webp" alt="Beeyond İnovasyon Kampı duyuru afişi" width="1280" height="1600" loading="lazy"></figure>
+          <figure data-tilt class="event-poster"><img src="assets/beeyond-poster.webp" alt="Beeyond İnovasyon Kampı duyuru afişi" width="1280" height="1600" loading="lazy"></figure>
         </article>
       </div>
     </section>
 
     <section class="section application" id="basvuru">
       <div class="container application-grid">
-        <div class="application-intro">
+        <div class="application-intro" data-reveal>
           <p class="section-name">MindOn’27 başvuru</p>
           <h2>Başvurunu oluştur.</h2>
           <p>Bireysel olarak ya da bir delegasyonun parçası olarak başvurabilirsin. Delegasyon üyelerinin kişisel bilgileri tek tek girilir; deneyim ve motivasyon yanıtları ortak hazırlanır.</p>
@@ -160,7 +162,7 @@
         </div>
 
         <div class="application-panel">
-          <form class="event-application-form" id="event-application-form" autocomplete="on" novalidate>
+          <form class="event-application-form glow" id="event-application-form" autocomplete="on" novalidate>
             <div class="form-heading"><span class="form-event">MindOn’27</span><h3>Başvuru formu</h3><p>Başvuru türünü seç, bilgileri doldur ve gönder.</p></div>
             <input type="hidden" id="app-event" name="event" value="mindon">
             <fieldset class="application-type-fieldset">
@@ -214,7 +216,7 @@
             <p class="form-status" id="application-status" role="status" aria-live="polite"></p>
           </form>
           <div class="application-success" id="application-success" hidden>
-            <h3>Başvurun alındı.</h3><p id="application-success-message">Başvurun organizasyon ekibine iletildi.</p><button class="button button-blue" id="new-application" type="button">Yeni başvuru gönder</button>
+            <h3>Başvurun alındı.</h3><p id="application-success-message">Başvurun organizasyon ekibine iletildi.</p><button class="button button-white" id="new-application" type="button">Yeni başvuru gönder</button>
           </div>
         </div>
       </div>
@@ -222,18 +224,17 @@
 
     <section class="section contact" id="iletisim">
       <div class="container">
-        <div class="split">
+        <div class="contact-bee" aria-hidden="true"></div>
+        <div class="section-head" data-reveal>
           <p class="section-name">İletişim</p>
-          <div>
-            <h2>Duyurularda buluşalım.</h2>
-            <p>Kulüp ve etkinlik haberleri için resmî Instagram hesaplarını takip edebilirsin.</p>
-          </div>
+          <h2>Duyurularda buluşalım.</h2>
+          <p>Kulüp ve etkinlik haberleri için resmî Instagram hesaplarını takip edebilirsin.</p>
         </div>
-        <ul class="social">
-          <li><a href="https://www.instagram.com/itumtal.girisimcilik/" target="_blank" rel="noopener noreferrer"><span>Kulüp</span><strong>@itumtal.girisimcilik</strong></a></li>
-          <li><a href="https://www.instagram.com/beeyond.itu/" target="_blank" rel="noopener noreferrer"><span>Beeyond</span><strong>@beeyond.itu</strong></a></li>
-          <li><a href="https://www.instagram.com/mindonzirve/" target="_blank" rel="noopener noreferrer"><span>MindOn</span><strong>@mindonzirve</strong></a></li>
-          <li><a href="mailto:mindonzirve@gmail.com"><span>MindOn e-posta</span><strong>mindonzirve@gmail.com</strong></a></li>
+        <ul class="social" data-reveal>
+          <li><a class="glow" href="https://www.instagram.com/itumtal.girisimcilik/" target="_blank" rel="noopener noreferrer"><span>Kulüp</span><strong>@itumtal.girisimcilik</strong></a></li>
+          <li><a class="glow" href="https://www.instagram.com/beeyond.itu/" target="_blank" rel="noopener noreferrer"><span>Beeyond</span><strong>@beeyond.itu</strong></a></li>
+          <li><a class="glow" href="https://www.instagram.com/mindonzirve/" target="_blank" rel="noopener noreferrer"><span>MindOn</span><strong>@mindonzirve</strong></a></li>
+          <li><a class="glow" href="mailto:mindonzirve@gmail.com"><span>MindOn e-posta</span><strong>mindonzirve@gmail.com</strong></a></li>
         </ul>
       </div>
     </section>

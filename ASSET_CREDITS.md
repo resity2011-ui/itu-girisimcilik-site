@@ -11,4 +11,5 @@ Avlu ve koridor fotoğrafları sunucu ilk kez internet erişimi bulduğunda `pub
 # Logo, simge ve yazı tipi
 
 - `public/assets/logo-white.svg` ve `public/assets/icon.svg`: Kulübün `public/itümtalgk.png` logosundan vektöre çevrilmiştir. Ana sayfadaki büyük arı da aynı çizimdir.
-- `public/fonts/`: Archivo yazı tipi, SIL Open Font License 1.1 (`public/fonts/OFL-Archivo.txt`). Yazı tipi siteden sunulur, dış bağlantı kurulmaz.
+- `public/fonts/`: Mona Sans yazı tipi, SIL Open Font License 1.1 (`public/fonts/OFL-Mona-Sans.txt`). Yazı tipi siteden sunulur, dış bağlantı kurulmaz.
+- `public/scene.js`: three.js kitaplığını içerir (MIT lisansı).

@@ -42,3 +42,9 @@ Windows varsayılan veritabanı `%APPDATA%\ITUMTAL-Girisimcilik-Kulubu\data\appl
 ## KVKK
 
 Başvuru formunun KVKK aydınlatma metni `/privacy` adresindedir. Aydınlatma kutusu ile alerji/özel durum alanındaki ayrı açık rıza birbirinden ayrıdır. Reşit olmayan katılımcılar için veli/yasal temsilci sürecinin fiilen tamamlanması gerekir. Bu yazılım teknik güvenlik önlemleri sağlar ancak tek başına hukuki uygunluk garantisi vermez.
+
+## Tasarım dosyaları
+
+- `public/styles.css` görünüm, `public/motion.js` kaydırma hareketleri ve arka plan ışığı, `public/scene.js` 3B arıdır.
+- `public/scene.js` derlenmiş dosyadır; kaynağı `scene/` klasöründedir. Değişiklikten sonra `scene` içinde `npm install` ve `npm run build` çalıştır. Siteyi yalnızca açmak için buna gerek yoktur.
+- Cihazda "hareketi azalt" ayarı açıksa veya WebGL yoksa sayfa sabit arı çizimiyle açılır.
