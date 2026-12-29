@@ -15,6 +15,7 @@
   const wordCount = $('#motivation-word-count');
   const memberTemplate = $('#member-template');
   const MAX_DELEGATION_MEMBERS = 30;
+  const MIN_MOTIVATION_WORDS = 200;
   const schoolSearchState = new WeakMap();
   let applicationSettings = null;
   let memberSequence = 0;
@@ -147,7 +148,13 @@
     const fragment = memberTemplate.content.cloneNode(true);
     const card = $('.member-card', fragment);
     const title = $('[data-member-title]', card);
-    title.textContent = delegation ? `Üye ${index}` : 'Katılımcı bilgileri';
+    title.textContent = delegation ? memberTitle(index) : 'Katılımcı bilgileri';
+    if (delegation) {
+      $('[data-member-field="firstName"]', card).placeholder = 'Üyenin ismi';
+      $('[data-member-field="lastName"]', card).placeholder = 'Üyenin soy ismi';
+      // The browser would fill every member with the applicant's own details.
+      $$('[autocomplete]', card).forEach(control => control.setAttribute('autocomplete', 'off'));
+    }
     const remove = $('[data-remove-member]', card);
     remove.hidden = !delegation;
     remove.addEventListener('click', () => {
@@ -165,12 +172,26 @@
     return card;
   }
 
+  function memberTitle(number) {
+    return number === 1 ? '1. üye: delegasyon sorumlusu' : `${number}. üye`;
+  }
+
+  function updateDelegationTotal() {
+    const target = $('#delegation-total');
+    const fee = applicationSettings?.feesPerPerson?.delegation;
+    if (!target || !fee) return;
+    const count = $$('.member-card', delegationMembers).length;
+    target.textContent = `${count} kişi × ${fee} TL = ${(count * fee).toLocaleString('tr-TR')} TL`;
+  }
+
   function renumberMembers() {
     const cards = $$('.member-card', delegationMembers);
     cards.forEach((card, index) => {
-      $('[data-member-title]', card).textContent = `Üye ${index + 1}`;
-      $('[data-remove-member]', card).disabled = cards.length <= 2;
+      $('[data-member-title]', card).textContent = memberTitle(index + 1);
+      $('[data-remove-member]', card).disabled = index === 0 || cards.length <= 2;
     });
+    $('#add-delegation-member').disabled = cards.length >= MAX_DELEGATION_MEMBERS;
+    updateDelegationTotal();
   }
 
   function addDelegationMember() {
@@ -197,10 +218,23 @@
     $$('input, select, textarea', individualMode).forEach(control => { control.disabled = isDelegation; });
     $$('input, select, textarea', delegationMode).forEach(control => { control.disabled = !isDelegation; });
     $$('input[name="applicationType"]').forEach(input => { input.checked = input.value === type; });
-    $('#add-delegation-member').disabled = $$('.member-card', delegationMembers).length >= MAX_DELEGATION_MEMBERS;
+    $('#form-title').textContent = isDelegation ? 'Delegasyon başvuru formu' : 'Bireysel başvuru formu';
+    $('#form-lead').textContent = isDelegation
+      ? 'Grubun adına tek form doldur. Bütün üyeleri buraya ekle.'
+      : 'Kendi adına başvuruyorsan bu formu doldur.';
+    $('#guardian-text').textContent = isDelegation
+      ? 'Delegasyondaki 18 yaşından küçük her üyenin başvurusunun, veli veya yasal temsilcisinin bilgisi ve gerekli izni dâhilinde yapıldığını beyan ederim.'
+      : '18 yaşından küçüksem, başvurumun veli veya yasal temsilcimin bilgisi ve gerekli izni dâhilinde yapıldığını beyan ederim.';
   }
   $$('input[name="applicationType"]').forEach(input => input.addEventListener('change', () => setApplicationType(input.value)));
   setApplicationType('individual');
+
+  // Each form has its own address, so it can be shared as a link.
+  const typeByHash = { '#bireysel-basvuru': 'individual', '#delegasyon-basvurusu': 'delegation' };
+  const openFormFromHash = hash => { if (typeByHash[hash]) setApplicationType(typeByHash[hash]); };
+  $$('a[href^="#"]').forEach(link => link.addEventListener('click', () => openFormFromHash(link.hash)));
+  addEventListener('hashchange', () => openFormFromHash(location.hash));
+  openFormFromHash(location.hash);
 
   form?.addEventListener('input', event => {
     const target = event.target;
@@ -215,19 +249,17 @@
     }
     if (target === motivation) {
       const words = countWords(motivation.value);
-      wordCount.textContent = `${words} / 100 kelime`;
-      wordCount.classList.toggle('is-complete', words >= 100);
+      wordCount.textContent = `${words} / ${MIN_MOTIVATION_WORDS} kelime`;
+      wordCount.classList.toggle('is-complete', words >= MIN_MOTIVATION_WORDS);
+      if (words >= MIN_MOTIVATION_WORDS) motivation.setCustomValidity('');
     }
   });
 
   function validateClient() {
     const words = countWords(motivation.value);
-    if (words < 100) {
-      motivation.setCustomValidity(`Motivasyon mektubu en az 100 kelime olmalı. Şu anda ${words} kelime var.`);
-      motivation.reportValidity();
-      return false;
-    }
-    motivation.setCustomValidity('');
+    // Set every message first; reportValidity then stops at the topmost problem.
+    motivation.setCustomValidity(words && words < MIN_MOTIVATION_WORDS
+      ? `Motivasyon mektubu en az ${MIN_MOTIVATION_WORDS} kelime olmalı. Şu anda ${words} kelime var.` : '');
     const type = $('input[name="applicationType"]:checked')?.value || 'individual';
     const cards = type === 'delegation' ? $$('.member-card', delegationMembers) : $$('.member-card', individualMembers);
     if (type === 'delegation' && cards.length < 2) {
@@ -236,17 +268,12 @@
     }
     for (const card of cards) {
       const phone = $('[data-member-field="phone"]', card);
-      if (phone && !validPhone(phone.value)) {
-        phone.setCustomValidity('Telefon numarasını kontrol et. Örnek: 0555 123 45 67');
-        phone.reportValidity(); return false;
-      }
+      phone.setCustomValidity(phone.value.trim() && !validPhone(phone.value)
+        ? 'Telefon numarasını kontrol et. Örnek: 0555 123 45 67' : '');
       const special = $('[data-member-field="specialCondition"]', card);
       const consent = $('[data-member-field="specialConditionConsent"]', card);
-      if (special?.value.trim() && !/^yok[.!]?$/i.test(special.value.trim()) && !consent?.checked) {
-        consent?.setCustomValidity('Bu bilgi için ayrı açık rıza gerekli.');
-        consent?.reportValidity(); return false;
-      }
-      consent?.setCustomValidity('');
+      const needsConsent = special.value.trim() && !/^yok[.!]?$/i.test(special.value.trim()) && !consent.checked;
+      consent.setCustomValidity(needsConsent ? 'Bu bilgi için ayrı açık rıza gerekli.' : '');
     }
     return form.reportValidity();
   }
@@ -263,14 +290,14 @@
         status.textContent = 'Başvuru sistemi şu anda hazır değil.';
         submitButton.textContent = 'Başvuru sistemi kapalı';
       } else if (!data.isOpen) {
-        status.textContent = 'Erken başvurular 10 Ocak 2027’de açılıyor.';
+        status.textContent = 'Başvurular 10 Ocak 2027’de açılıyor.';
         submitButton.textContent = 'Başvurular 10 Ocak’ta açılıyor';
       } else {
-        status.textContent = `${data.phaseLabel}: ${data.fee} TL`;
+        status.textContent = `${data.phaseLabel} açık.`;
         submitButton.textContent = 'Başvuruyu gönder';
       }
-      const feeLabel = $('#application-current-fee');
-      if (feeLabel) feeLabel.textContent = `${data.phaseLabel || 'Erken başvuru'} · ${data.fee || 400} TL`;
+      $$('[data-fee]').forEach(node => { node.textContent = data.feesPerPerson[node.dataset.fee]; });
+      updateDelegationTotal();
     } catch {
       submitButton.disabled = true;
       status.textContent = 'Başvuru bilgileri şu anda alınamıyor. Lütfen daha sonra tekrar dene.';
@@ -287,7 +314,8 @@
     const members = cards.map(card => {
       const value = key => $(`[data-member-field="${key}"]`, card);
       return {
-        fullName: value('fullName').value.trim(),
+        firstName: value('firstName').value.trim(),
+        lastName: value('lastName').value.trim(),
         school: value('school').value.trim(),
         grade: value('grade').value,
         phone: value('phone').value.trim(),
@@ -299,6 +327,7 @@
     const payload = {
       event: 'mindon',
       applicationType: type,
+      delegationName: type === 'delegation' ? $('#app-delegation-name').value.trim() : '',
       members,
       experience: $('#app-experience').value.trim(),
       motivationLetter: motivation.value.trim(),
@@ -312,11 +341,7 @@
       const response = await fetch('/api/applications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        if (result.fields) {
-          statusLine.textContent = Object.values(result.fields).join(' ');
-          statusLine.classList.add('is-error');
-        }
-        throw new Error(result.error || 'Başvurun gönderilemedi. Bilgilerini kontrol edip tekrar dene.');
+        throw new Error((result.fields && Object.values(result.fields).join(' ')) || result.error || 'Başvurun gönderilemedi. Bilgilerini kontrol edip tekrar dene.');
       }
       form.hidden = true; successPanel.hidden = false;
       successMessage.textContent = result.message || 'Başvurun alındı. Sonuçlar e-posta yoluyla bildirilecek.';
@@ -330,7 +355,7 @@
 
   newApplicationButton?.addEventListener('click', () => {
     form.reset();
-    wordCount.textContent = '0 / 100 kelime'; wordCount.classList.remove('is-complete');
+    wordCount.textContent = `0 / ${MIN_MOTIVATION_WORDS} kelime`; wordCount.classList.remove('is-complete');
     statusLine.textContent = ''; statusLine.classList.remove('is-error');
     individualMembers.replaceChildren();
     delegationMembers.replaceChildren();
@@ -371,7 +396,10 @@
         return ul;
       };
       if (leads.length) target.append(list('roster-leads', leads));
-      if (board.length) target.append(list('roster-board', board));
+      if (board.length) {
+        const heading = document.createElement('h3'); heading.className = 'roster-title'; heading.textContent = 'Yönetim Kurulu';
+        target.append(heading, list('roster-board', board));
+      }
       const notice = $('#public-roster-notice');
       if (notice) notice.hidden = true;
     } catch { /* Keep the simple page usable if the optional roster is unavailable. */ }

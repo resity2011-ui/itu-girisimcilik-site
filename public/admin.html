@@ -47,6 +47,12 @@
   let backupItems = [];
   const login = $('#login-panel'), dashboard = $('#dashboard');
   const eventName = value => value === 'beeyond' ? 'Beeyond İnovasyon Kampı' : 'MindOn’27';
+  // Records saved before the single-period pricing still carry the old phase and no per-person fee.
+  const feeText = item => {
+    const phase = { early: 'Erken başvuru', normal: 'Normal başvuru', late: 'Geç başvuru' }[item.pricePhase] || 'Başvuru';
+    if (!item.feeAmount) return phase;
+    return `${phase} · ${item.applicationType === 'delegation' && item.feePerPerson ? `kişi başı ${item.feePerPerson} TL, toplam ` : ''}${item.feeAmount} TL`;
+  };
   const date = value => { try { return new Intl.DateTimeFormat('tr-TR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)); } catch { return value; } };
   async function api(url, options={}) {
     const response = await fetch(url, { ...options, headers: { 'Content-Type':'application/json', 'X-Admin-Password':password, ...(options.headers||{}) } });
@@ -91,7 +97,7 @@
       const q = $('#search').value.trim().toLocaleLowerCase('tr-TR');
       const members = Array.isArray(item.members) ? item.members : [];
       const memberText = members.map(m => [m.fullName,m.phone,m.email,m.school].join(' ')).join(' ');
-      const searchOk = !q || [item.fullName,item.phone,item.email,item.school,memberText].some(v => String(v||'').toLocaleLowerCase('tr-TR').includes(q));
+      const searchOk = !q || [item.delegationName,item.fullName,item.phone,item.email,item.school,memberText].some(v => String(v||'').toLocaleLowerCase('tr-TR').includes(q));
       return eventOk && statusOk && searchOk;
     });
     $('#total-count').textContent=items.length;
@@ -103,19 +109,19 @@
     for(const item of filtered){
       const members = Array.isArray(item.members) && item.members.length ? item.members : [{fullName:item.fullName,phone:item.phone,email:item.email,school:item.school,grade:item.grade}];
       const card=el('article','application'); const main=el('div');
-      const heading = item.applicationType === 'delegation' ? `${members[0]?.fullName || 'Delegasyon'} ve ${Math.max(0,members.length-1)} kişi` : (item.fullName || 'Başvuru');
+      const heading = item.applicationType === 'delegation' ? (item.delegationName || `${members[0]?.fullName || 'Delegasyon'} ve ${Math.max(0,members.length-1)} kişi`) : (item.fullName || 'Başvuru');
       main.append(el('h3','',heading));
       const meta=el('div','meta');
       const modeLabel = item.applicationType === 'delegation' ? `Delegasyon · ${members.length} üye` : 'Bireysel başvuru';
       const gradeLabel = item.grade === 'Hazırlık' ? 'Hazırlık sınıfı' : ['9','10','11','12'].includes(String(item.grade)) ? `${item.grade}. sınıf` : item.grade;
-      [eventName(item.event),modeLabel,item.phone,item.email,item.school,gradeLabel,`${item.pricePhase === 'early' ? 'Erken başvuru' : item.pricePhase || 'Başvuru'} · ${item.feeAmount || 400} TL`,'KVKK aydınlatma: '+(item.privacyNoticeAcknowledged ? `okundu · ${date(item.privacyNoticeAcknowledgedAt || item.createdAt)}` : 'kayıt yok'),'Gönderim: '+date(item.createdAt)].forEach(v=>meta.append(el('span','',v)));
+      [eventName(item.event),modeLabel,item.phone,item.email,item.school,gradeLabel,feeText(item),'KVKK aydınlatma: '+(item.privacyNoticeAcknowledged ? `okundu · ${date(item.privacyNoticeAcknowledgedAt || item.createdAt)}` : 'kayıt yok'),'Gönderim: '+date(item.createdAt)].forEach(v=>meta.append(el('span','',v)));
       main.append(meta); main.append(el('span','status',item.status));
       const details=el('details','application-details');
       details.append(el('summary','',`Yanıtları görüntüle (${members.length} katılımcı)`));
       const membersWrap=el('div','admin-answer-group');
       members.forEach((member,index)=>{
         const section=el('section','admin-member');
-        section.append(el('h4','',item.applicationType === 'delegation' ? `Üye ${index+1}` : 'Katılımcı'));
+        section.append(el('h4','',item.applicationType === 'delegation' ? (index ? `${index+1}. üye` : '1. üye: delegasyon sorumlusu') : 'Katılımcı'));
         [['Ad soyad',member.fullName],['Okul',member.school],['Sınıf',member.grade],['Telefon',member.phone],['E-posta',member.email],['Alerji / özel durum',member.specialCondition || 'Belirtilmedi'],['Özel durum açık rıza',member.specialConditionConsent ? `Verildi · ${date(member.specialConditionConsentAt || item.createdAt)}` : 'Verilmedi']].forEach(([label,value])=>{
           const row=el('p','admin-answer-row'); row.append(el('strong','',`${label}: `),el('span','',String(value ?? ''))); section.append(row);
         });
@@ -144,8 +150,8 @@
   $('#logout').addEventListener('click',()=>{password='';items=[];backupItems=[];$('#password').value='';dashboard.classList.add('hidden');login.classList.remove('hidden');});
   ['event-filter','status-filter','search'].forEach(id=>$('#'+id).addEventListener('input',render));
   $('#export').addEventListener('click',()=>{
-    const headers=['Tarih','Etkinlik','Başvuru Türü','Üye Sayısı','Üyeler','Ortak Deneyim','Motivasyon Mektubu','Kelime Sayısı','PR Beklentisi','Fiyat Aşaması','Ücret (TL)','Durum','KVKK Aydınlatma Okundu','Aydınlatma Okunma Tarihi','Aydınlatma Sürümü'];
-    const rows=items.map(x=>[date(x.createdAt),eventName(x.event),x.applicationType||'individual',(x.members||[]).length||1,JSON.stringify((x.members||[]).map(({specialCondition, specialConditionConsent, specialConditionConsentAt, ...member})=>member)),x.experience,x.motivationLetter,x.motivationWordCount,x.prExpectations,x.pricePhase,x.feeAmount,x.status,x.privacyNoticeAcknowledged?'Evet':'Hayır',x.privacyNoticeAcknowledgedAt?date(x.privacyNoticeAcknowledgedAt):'',x.privacyNoticeVersion||'']);
+    const headers=['Tarih','Etkinlik','Başvuru Türü','Delegasyon Adı','Üye Sayısı','Üyeler','Ortak Deneyim','Motivasyon Mektubu','Kelime Sayısı','PR Beklentisi','Fiyat Aşaması','Kişi Başı Ücret (TL)','Toplam Ücret (TL)','Durum','KVKK Aydınlatma Okundu','Aydınlatma Okunma Tarihi','Aydınlatma Sürümü'];
+    const rows=items.map(x=>[date(x.createdAt),eventName(x.event),x.applicationType||'individual',x.delegationName||'',(x.members||[]).length||1,JSON.stringify((x.members||[]).map(({specialCondition, specialConditionConsent, specialConditionConsentAt, ...member})=>member)),x.experience,x.motivationLetter,x.motivationWordCount,x.prExpectations,x.pricePhase,x.feePerPerson,x.feeAmount,x.status,x.privacyNoticeAcknowledged?'Evet':'Hayır',x.privacyNoticeAcknowledgedAt?date(x.privacyNoticeAcknowledgedAt):'',x.privacyNoticeVersion||'']);
     const quote=v=>{let value=String(v??'');if(/^[\s]*[=+\-@\t\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';};
     const csv='\uFEFF'+[headers,...rows].map(row=>row.map(quote).join(';')).join('\r\n');
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='etkinlik-basvurulari.csv';a.click();URL.revokeObjectURL(a.href);

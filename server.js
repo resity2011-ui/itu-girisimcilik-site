@@ -23,6 +23,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const DATA_ENCRYPTION_KEY = parseEncryptionKey(process.env.DATA_ENCRYPTION_KEY || '');
 const MAX_BODY = 256 * 1024;
+const MIN_MOTIVATION_WORDS = 200;
 const BACKUP_RETENTION_DAYS = (() => {
   const value = Number(process.env.BACKUP_RETENTION_DAYS || 14);
   return Number.isInteger(value) ? Math.max(7, Math.min(90, value)) : 14;
@@ -771,15 +772,13 @@ function readPricingConfig() {
 function getApplicationSettings() {
   const pricing = readPricingConfig();
   const opensAt = new Date(process.env.APPLICATION_OPEN_AT || pricing.opensAt || '2027-01-10T00:00:00+03:00');
-  const phase = ['early', 'normal', 'late'].includes(pricing.phase) ? pricing.phase : 'early';
-  const fees = pricing.fees || { early: 400, normal: 450, late: 500 };
-  const labels = pricing.phaseLabels || { early: 'Erken başvuru', normal: 'Normal başvuru', late: 'Geç başvuru' };
+  const configured = pricing.feesPerPerson || {};
+  const fee = (type, fallback) => Number(configured[type]) > 0 ? Number(configured[type]) : fallback;
   return {
     opensAt: Number.isNaN(opensAt.getTime()) ? '2027-01-10T00:00:00+03:00' : opensAt.toISOString(),
     isOpen: Date.now() >= opensAt.getTime(),
-    phase,
-    phaseLabel: labels[phase] || 'Erken başvuru',
-    fee: Number.isFinite(Number(fees[phase])) ? Number(fees[phase]) : 400,
+    phaseLabel: clean(pricing.phaseLabel, 60) || 'Normal başvuru',
+    feesPerPerson: { individual: fee('individual', 450), delegation: fee('delegation', 425) },
     currency: 'TRY'
   };
 }
@@ -797,8 +796,12 @@ function validateApplication(body, legalConfig) {
 
   const members = rawMembers.slice(0, 30).map((raw, index) => {
     const normalizedPhone = normalizePhone(raw?.phone);
+    const firstName = clean(raw?.firstName, 50);
+    const lastName = clean(raw?.lastName, 50);
     const member = {
-      fullName: clean(raw?.fullName, 100),
+      firstName,
+      lastName,
+      fullName: `${firstName} ${lastName}`.trim(),
       school: clean(raw?.school, 180),
       grade: clean(raw?.grade, 12),
       phone: normalizedPhone || clean(raw?.phone, 32),
@@ -808,7 +811,9 @@ function validateApplication(body, legalConfig) {
       specialConditionConsentAt: null
     };
     const prefix = `members.${index + 1}`;
-    if (member.fullName.length < 3 || !/^[\p{L}][\p{L} .'-]{1,98}$/u.test(member.fullName)) errors[`${prefix}.fullName`] = `${index + 1}. katılımcının ad soyadını kontrol et.`;
+    const namePattern = /^\p{L}[\p{L}\p{M} .'’-]{1,49}$/u;
+    if (!namePattern.test(firstName)) errors[`${prefix}.firstName`] = `${index + 1}. katılımcının adını kontrol et.`;
+    if (!namePattern.test(lastName)) errors[`${prefix}.lastName`] = `${index + 1}. katılımcının soyadını kontrol et.`;
     if (member.school.length < 2 || member.school.length > 180) errors[`${prefix}.school`] = `${index + 1}. katılımcının okul bilgisini kontrol et.`;
     if (!['9', '10', '11', '12'].includes(member.grade)) errors[`${prefix}.grade`] = `${index + 1}. katılımcı için 9–12. sınıf seçilmelidir.`;
     if (!normalizedPhone) errors[`${prefix}.phone`] = `${index + 1}. katılımcının telefon numarası geçerli değil.`;
@@ -820,6 +825,7 @@ function validateApplication(body, legalConfig) {
     return member;
   });
 
+  const delegationName = applicationType === 'delegation' ? clean(body.delegationName, 120) : '';
   const experience = clean(body.experience, 3000);
   const motivationLetter = clean(body.motivationLetter, 10000);
   const motivationWordCount = countWords(motivationLetter);
@@ -827,8 +833,9 @@ function validateApplication(body, legalConfig) {
   const privacyNoticeAcknowledged = body.privacyNoticeAcknowledged === true;
   const guardianProcessAcknowledged = body.guardianProcessAcknowledged === true;
 
+  if (applicationType === 'delegation' && delegationName.length < 2) errors.delegationName = 'Delegasyon adını yaz.';
   if (!experience || experience.length < 2) errors.experience = 'Önceki girişimcilik etkinliği deneyimini yaz. Deneyimin yoksa “Henüz katılmadım” yazabilirsin.';
-  if (motivationWordCount < 100) errors.motivationLetter = `Motivasyon mektubu en az 100 kelime olmalı. Şu anda ${motivationWordCount} kelime var.`;
+  if (motivationWordCount < MIN_MOTIVATION_WORDS) errors.motivationLetter = `Motivasyon mektubu en az ${MIN_MOTIVATION_WORDS} kelime olmalı. Şu anda ${motivationWordCount} kelime var.`;
   if (prExpectations.length < 2) errors.prExpectations = 'PR ekibinden beklentilerini yaz.';
   if (!privacyNoticeAcknowledged) errors.privacyNoticeAcknowledged = 'KVKK Aydınlatma Metni okundu kutusu işaretlenmelidir.';
   if (!guardianProcessAcknowledged) errors.guardianProcessAcknowledged = '18 yaşından küçük katılımcılar için veli/yasal temsilci sürecinin tamamlandığını onaylamalısın.';
@@ -837,6 +844,7 @@ function validateApplication(body, legalConfig) {
   const item = {
     event: 'mindon',
     applicationType,
+    delegationName,
     members,
     memberCount: members.length,
     fullName: first.fullName || '',
@@ -1012,7 +1020,7 @@ async function handleApi(req, res, url) {
     const legalConfig = readLegalConfig();
     if (!applicationIntakeIsEnabled(legalConfig)) return send(res, 503, { error: 'Başvuru sistemi şu anda hazır değil. Lütfen daha sonra tekrar dene.' });
     const settings = getApplicationSettings();
-    if (!settings.isOpen) return send(res, 403, { error: 'Erken başvurular 10 Ocak 2027’de açılıyor.' });
+    if (!settings.isOpen) return send(res, 403, { error: 'Başvurular 10 Ocak 2027’de açılıyor.' });
     if (!hitRateLimit(req, 'apply', 100, 10 * 60 * 1000)) return send(res, 429, { error: 'Çok sık başvuru gönderildi. Bir süre sonra tekrar dene.' });
     let body;
     try { body = await parseBody(req); }
@@ -1024,8 +1032,9 @@ async function handleApi(req, res, url) {
     const record = {
       id: crypto.randomUUID(), ...item,
       status: 'Yeni',
-      pricePhase: settings.phase,
-      feeAmount: settings.fee,
+      pricePhase: 'normal',
+      feePerPerson: settings.feesPerPerson[item.applicationType],
+      feeAmount: settings.feesPerPerson[item.applicationType] * item.memberCount,
       feeCurrency: settings.currency,
       privacyNoticeVersion: legalConfig.privacyNoticeVersion,
       privacyNoticeAcknowledged: true,
