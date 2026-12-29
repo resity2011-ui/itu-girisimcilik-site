@@ -5,6 +5,7 @@
   const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const compact = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
   const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
   /* Active menu item, with a marker that slides between items. */
@@ -89,6 +90,29 @@
     poster.addEventListener('pointerleave', () => { poster.style.setProperty('--rx', '0deg'); poster.style.setProperty('--ry', '0deg'); });
   });
 
+  /* Phones: motion that the browser can run apart from page scripts, so touch scrolling stays smooth. */
+  if (compact) {
+    root.classList.add('compact');
+    // Without scroll-driven animations these blocks enter once instead of following the finger.
+    if (!CSS.supports('animation-timeline: view()')) $$(`${innerWidth > 700 ? '' : '.campus-hero, '}.event, .campus-pair .frame`).forEach(element => { element.classList.add('enter'); reveal.observe(element); });
+    // Cards light up as they pass the middle of the screen, in place of the pointer light.
+    const lit = new IntersectionObserver(entries => entries.forEach(entry => entry.target.classList.toggle('is-lit', entry.isIntersecting)), { rootMargin: '-38% 0px -38% 0px' });
+    $$('.event, .social .glow').forEach(card => lit.observe(card));
+    // Facets of the bee drift along the edges of the open sections.
+    const outlines = $$('.bee path').map(path => ({ d: path.getAttribute('d'), box: path.getBBox() }));
+    const spots = [['#kulup', [[0, 'right:-22px;top:5%', 96, 9], [5, 'right:-24px;bottom:4%', 62, 11]]], ['#kampus', [[4, 'left:-30px;bottom:-7%', 84, 10], [3, 'right:-14px;top:52%', 56, 12]]], ['#etkinlikler', [[6, 'right:-14px;top:3%', 70, 10], [0, 'right:-30px;bottom:1%', 92, 12]]], ['#iletisim', [[8, 'left:10px;top:7%', 40, 9], [4, 'right:-26px;bottom:1%', 86, 11]]]];
+    spots.forEach(([selector, list]) => {
+      const section = $(selector);
+      list.forEach(([index, position, size, seconds], order) => {
+        const { d, box } = outlines[index];
+        const holder = document.createElement('div'); holder.className = 'shard'; holder.setAttribute('aria-hidden', 'true');
+        holder.style.cssText = `${position};width:${size}px;--time:${seconds}s;--turn:${order ? -1 : 1}`;
+        holder.innerHTML = `<svg viewBox="${box.x} ${box.y} ${box.width} ${box.height}" fill-rule="evenodd"><path d="${d}"/></svg>`;
+        section?.append(holder);
+      });
+    });
+  }
+
   /* Scroll-linked pieces. */
   const stage = $('[data-stage]');
   const covered = $('.event-mindon'), cover = $('.event-beeyond');
@@ -109,7 +133,7 @@
       const under = clamp(1 - (cover.getBoundingClientRect().top - 120) / (innerHeight * .8));
       covered.style.setProperty('--under', getComputedStyle(covered).position === 'sticky' ? under.toFixed(3) : 0);
     }
-    drifting.forEach(image => {
+    if (!compact) drifting.forEach(image => {
       const box = image.parentElement.getBoundingClientRect();
       if (box.bottom < 0 || box.top > innerHeight) return;
       image.style.transform = `translateY(${((box.top + box.height / 2) / innerHeight - .5) * -11}%)`;
@@ -125,7 +149,8 @@
     const program = gl.createProgram();
     gl.attachShader(program, compile(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
     gl.attachShader(program, compile(gl.FRAGMENT_SHADER, `
-      precision mediump float;
+      precision highp float;
+      #define GRAIN ${compact ? '.003' : '.012'}
       uniform vec2 size; uniform float time; uniform float power; uniform vec2 mouse;
       float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);
@@ -143,7 +168,7 @@
         color+=vec3(.01,.02,.30)*smoothstep(.35,.8,bend.x)*(.35+fall)*power;
         color+=vec3(.09,.17,.80)*ridge*fall*.5*power;
         color+=vec3(.22,.32,.9)*pow(ridge,4.)*fall*.16*power;
-        color+=(hash(gl_FragCoord.xy)-.5)*.012;
+        color+=(hash(gl_FragCoord.xy)-.5)*GRAIN;
         gl_FragColor=vec4(color,1.);
       }`));
     gl.linkProgram(program);
@@ -156,10 +181,13 @@
     const uniform = name => gl.getUniformLocation(program, name);
     const at = { size: uniform('size'), time: uniform('time'), power: uniform('power'), mouse: uniform('mouse') };
     const resize = () => {
-      canvas.width = Math.max(1, Math.round(innerWidth * .5)); canvas.height = Math.max(1, Math.round(innerHeight * .5));
+      // Soft light has no detail to lose, so phones draw it small and let the browser smooth it.
+      const scale = compact ? Math.min(.5, 220 / innerWidth) : .5;
+      canvas.width = Math.max(1, Math.round(canvas.clientWidth * scale)); canvas.height = Math.max(1, Math.round(canvas.clientHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
-    resize(); addEventListener('resize', resize);
+    let lastWidth = innerWidth;
+    resize(); addEventListener('resize', () => { if (compact && innerWidth === lastWidth) return; lastWidth = innerWidth; resize(); });
     canvas.classList.add('is-on');
     return now => {
       gl.uniform2f(at.size, canvas.width, canvas.height); gl.uniform1f(at.time, now / 1000 + 20);
@@ -170,11 +198,11 @@
   const drawAurora = createAurora();
 
   /* One loop for everything; the background runs at half rate. Browsers pause it in hidden tabs. */
-  let lastScroll = -1, odd = false;
+  let lastScroll = -1, turn = 0;
   function frame(now) {
     if (scrollY !== lastScroll) { lastScroll = scrollY; onScroll(); }
     pointer.x += (pointer.tx - pointer.x) * .05; pointer.y += (pointer.ty - pointer.y) * .05;
-    odd = !odd; if (odd) drawAurora?.(now);
+    turn = (turn + 1) % (compact ? 3 : 2); if (!turn) drawAurora?.(now);
     requestAnimationFrame(frame);
   }
   addEventListener('resize', () => { lastScroll = -1; placeMarker(activeLink); });
