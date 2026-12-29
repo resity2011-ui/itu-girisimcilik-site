@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const zlib = require('node:zlib');
 const crypto = require('node:crypto');
 const { DatabaseSync, backup: sqliteBackup } = require('node:sqlite');
 const { createSupabaseStore } = require('./supabase-store.js');
@@ -37,6 +38,9 @@ const TYPES = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon',
   '.woff2': 'font/woff2'
 };
+// Text files are sent compressed; each compressed copy is kept until its file changes.
+const COMPRESSIBLE = new Set(['.html', '.css', '.js', '.json', '.svg']);
+const compressedFiles = new Map();
 const rateLimits = new Map();
 let db = null;
 // On Vercel the disk is read-only or temporary, so applications go to Supabase and SQLite is never opened.
@@ -1191,8 +1195,24 @@ const server = http.createServer(async (req, res) => {
       'Cache-Control': ['.html', '.css', '.js'].includes(ext) ? 'no-cache' : 'public, max-age=86400'
     };
     if (pathname === '/admin.html') extra['X-Robots-Tag'] = 'noindex, nofollow, noarchive';
-    res.writeHead(200, securityHeaders(extra));
-    res.end(data);
+    const etag = `"${crypto.createHash('sha256').update(data).digest('base64url').slice(0, 27)}"`;
+    extra.ETag = `W/${etag}`;
+    if (COMPRESSIBLE.has(ext)) extra.Vary = 'Accept-Encoding';
+    if (String(req.headers['if-none-match'] || '').includes(etag)) {
+      res.writeHead(304, securityHeaders(extra));
+      return res.end();
+    }
+    const finish = body => { res.writeHead(200, securityHeaders(extra)); res.end(body); };
+    const acceptsGzip = /\bgzip\b(?!\s*;\s*q=0(?:\.0*)?(?:\s*,|\s*$))/i.test(String(req.headers['accept-encoding'] || ''));
+    if (!COMPRESSIBLE.has(ext) || !acceptsGzip || data.length < 1024) return finish(data);
+    const kept = compressedFiles.get(target);
+    if (kept?.etag === etag) { extra['Content-Encoding'] = 'gzip'; return finish(kept.body); }
+    zlib.gzip(data, { level: 9 }, (error, body) => {
+      if (error) return finish(data);
+      compressedFiles.set(target, { etag, body });
+      extra['Content-Encoding'] = 'gzip';
+      finish(body);
+    });
   });
 });
 
